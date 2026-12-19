@@ -10,7 +10,7 @@ const T = [
 const RN = {'-1':'빽도',1:'도',2:'개',3:'걸',4:'윷',5:'모'};
 // 휴대폰의 '애니메이션 줄이기' 설정과 상관없이 윷·말 움직임은 항상 보여 줌
 const RM = false;
-const STEP_MS = 750;                       // 한 칸 이동 시간
+const STEP_MS = 620;                       // 한 칸 이동 시간
 const wait = ms => new Promise(r => setTimeout(r, RM ? Math.min(ms, 60) : ms));
 const clone = o => JSON.parse(JSON.stringify(o));
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -148,7 +148,7 @@ async function tossAnim(ev){
     mat.appendChild(el);
     const fx=(i-1.5)*44+(Math.random()*10-5), fy=Math.random()*14-7, fr=Math.random()*16-8;
     const sx=(Math.random()*160-80), r0=Math.random()*90-45, r1=Math.random()*360-180;
-    const dur=3400+i*250;                  // 윷이 날아가 떨어지는 시간
+    const dur=2700+i*200;                  // 윷이 날아가 떨어지는 시간
     anims.push(el.animate([
       {transform:`translate(${sx}px,330px) rotate(${r0}deg) scale(.9)`},
       {transform:`translate(${(sx+fx)/2}px,-170px) rotate(${r1}deg) scale(1.25)`,offset:.48},
@@ -161,8 +161,8 @@ async function tossAnim(ev){
   await Promise.all(anims).catch(()=>{});
   word.classList.add('on');
   const res=$('res'); res.textContent=RN[ev.r]+'!'; res.style.color=T[ev.team].col;
-  await wait(3500);                      // 결과를 보여 주는 시간
-  toss.classList.remove('show'); await wait(1000);
+  await wait(2800);                      // 결과를 보여 주는 시간
+  toss.classList.remove('show'); await wait(800);
   word.classList.remove('on');
 }
 
