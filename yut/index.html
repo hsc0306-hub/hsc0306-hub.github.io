@@ -31,7 +31,7 @@ main{max-width:1120px;margin:0 auto;padding:14px 12px 28px;display:grid;grid-tem
 
 .board{background:var(--paper);border-radius:22px;padding:10px;box-shadow:0 6px 0 var(--line);position:relative;overflow:hidden}
 svg#b{width:100%;height:auto;display:block;touch-action:manipulation;overflow:visible}
-.toss{position:absolute;inset:0;pointer-events:none;display:grid;place-items:center;opacity:0;transition:opacity .6s}
+.toss{position:absolute;inset:0;pointer-events:none;display:grid;place-items:center;opacity:0;transition:opacity .5s}
 .toss.show{opacity:1}
 .toss .mat{position:relative;width:240px;height:240px}
 .toss .shade{position:absolute;inset:-40%;background:radial-gradient(closest-side,#0004,transparent)}
@@ -162,6 +162,6 @@ svg#b{width:100%;height:auto;display:block;touch-action:manipulation;overflow:vi
 <div class="over" id="over"><div><img id="wimg" alt=""><h2 id="wtxt"></h2><button id="again">한 판 더!</button></div></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
-<script src="game.js?v=7"></script>
+<script src="game.js?v=8"></script>
 </body>
 </html>
