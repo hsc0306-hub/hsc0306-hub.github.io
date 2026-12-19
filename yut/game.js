@@ -105,7 +105,8 @@ let mode='ai', npSet=2, nSet=4;
 let G=fresh(4,2,{ai:[false,true]}), V=G, sel=null, busy=false, animQ=[];
 // online
 let sb=null, ch=null, me=null, code=null, joinedAt=0, present=[], isHost=false, gotState=false, skipT=null;
-try{ me=localStorage.getItem('yut-me'); if(!me){ me='p'+Math.random().toString(36).slice(2,10); localStorage.setItem('yut-me',me); } }catch(e){ me='p'+Math.random().toString(36).slice(2,10); }
+// 탭마다 다른 참가자 ID (새로고침해도 유지)
+try{ me=sessionStorage.getItem('yut-me'); if(!me){ me='p'+Math.random().toString(36).slice(2,10); sessionStorage.setItem('yut-me',me); } }catch(e){ me='p'+Math.random().toString(36).slice(2,10); }
 const mySeat = () => V.seats ? V.seats.indexOf(me) : -1;
 const humanTurn = () => {
   if(V.win!=null || !V.started) return false;
@@ -369,7 +370,7 @@ async function enterRoom(c, create){
   if(!window.supabase){ showErr('연결 도구를 불러오지 못했어요. 인터넷 연결을 확인하고 새로고침해 주세요.'); return; }
   leaveRoom(true);
   sb ??= window.supabase.createClient(SB_URL,SB_KEY,{realtime:{params:{eventsPerSecond:20}}});
-  code=c; gotState=false; present=[]; joinedAt=Date.now();
+  code=c; gotState=false; present=[]; joinedAt=Date.now(); isHost=!!create;
   if(create){ G=V=fresh(nSet,2,{started:false,seats:[me],names:[nick()],msg:'친구를 기다리는 중…',rev:1}); gotState=true; }
   else { G=V=fresh(nSet,2,{started:false,msg:'방에 연결하는 중…',rev:0}); }
   ch=sb.channel('yut-'+c,{config:{broadcast:{self:false},presence:{key:me}}});
