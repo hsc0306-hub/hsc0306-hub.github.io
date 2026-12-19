@@ -147,7 +147,7 @@ async function tossAnim(ev){
     mat.appendChild(el);
     const fx=(i-1.5)*44+(Math.random()*10-5), fy=Math.random()*14-7, fr=Math.random()*16-8;
     const sx=(Math.random()*160-80), r0=Math.random()*90-45, r1=Math.random()*360-180;
-    const dur=RM?1:1250+i*90;
+    const dur=RM?1:2200+i*150;            // 윷이 날아가 떨어지는 시간
     anims.push(el.animate([
       {transform:`translate(${sx}px,330px) rotate(${r0}deg) scale(.9)`},
       {transform:`translate(${(sx+fx)/2}px,-170px) rotate(${r1}deg) scale(1.25)`,offset:.48},
@@ -160,8 +160,8 @@ async function tossAnim(ev){
   await Promise.all(anims).catch(()=>{});
   word.classList.add('on');
   const res=$('res'); res.textContent=RN[ev.r]+'!'; res.style.color=T[ev.team].col;
-  await wait(1100);
-  toss.classList.remove('show'); await wait(250);
+  await wait(2600);                      // 결과를 보여 주는 시간
+  toss.classList.remove('show'); await wait(700);
   word.classList.remove('on');
 }
 
