@@ -161,7 +161,7 @@ async function tossAnim(ev){
   await Promise.all(anims).catch(()=>{});
   word.classList.add('on');
   const res=$('res'); res.textContent=RN[ev.r]+'!'; res.style.color=T[ev.team].col;
-  await wait(1500);                      // 결과를 보여 주는 시간
+  await wait(800);                      // 결과를 보여 주는 시간
   toss.classList.remove('show'); await wait(500);
   word.classList.remove('on');
 }
