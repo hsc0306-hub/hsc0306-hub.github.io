@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>점프 대결</title>
+<meta name="claude:search" content="웹캠으로 두 사람의 점프를 인식하는 2인 대결 모션 게임. 화면이 반으로 나뉘고 각자의 캐릭터 앞에 장애물이 굴러오면 제자리에서 점프해 넘고 공중의 별을 모은다. 혼자서는 컴퓨터와 대결. 거실 TV로 하는 체감형 달리기·점프 게임.">
+<link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+:root{--sky:#7fd3ff;--ink:#14213d;--p1:#2f6bff;--p2:#ff4f6d;--yl:#ffd23f;--grass:#3fbf5f}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--sky);color:var(--ink);font:17px/1.5 "Noto Sans KR",system-ui,sans-serif;overflow:hidden;user-select:none}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+video{display:none}
+.screen{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;text-align:center;background:rgba(127,211,255,.82)}
+.screen.on{display:flex}
+#ready{background:transparent;justify-content:flex-start;padding-top:4vh;pointer-events:none}
+#ready button{pointer-events:auto}
+h1{font-family:Jua,sans-serif;font-weight:400;font-size:clamp(60px,11vw,140px);line-height:1;margin:0;color:#fff;text-shadow:5px 5px 0 var(--p1),10px 10px 0 var(--p2)}
+h2{font-family:Jua,sans-serif;font-weight:400;font-size:clamp(34px,5.5vw,68px);line-height:1.05;margin:0;color:#fff;text-shadow:3px 3px 0 var(--ink)}
+p{margin:0;max-width:640px;font-weight:700}
+.row{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
+button{font:700 20px "Noto Sans KR",sans-serif;min-height:56px;padding:10px 26px;border-radius:16px;border:4px solid var(--ink);background:#fff;color:var(--ink);cursor:pointer;box-shadow:0 5px 0 var(--ink)}
+button:active{transform:translateY(3px);box-shadow:0 2px 0 var(--ink)}
+button:focus-visible{outline:4px solid var(--yl);outline-offset:3px}
+button.main{background:var(--yl);font-size:26px;padding:14px 40px}
+button.small{font-size:16px;min-height:46px}
+#status{min-height:1.5em;font-weight:900;color:#b00030}
+.keys{font-size:15px;opacity:.8}
+.big{font:400 clamp(80px,14vw,170px)/1 Jua;color:var(--yl);text-shadow:5px 5px 0 var(--ink)}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<video id="v" playsinline muted></video>
+
+<section id="title" class="screen on">
+  <h1>점프 대결</h1>
+  <p>굴러오는 장애물을 제자리 점프로 넘고, 공중의 별을 모으세요. 둘이 나란히 서면 바로 대결!</p>
+  <div class="row">
+    <button class="main" id="go2">둘이서 하기</button>
+    <button class="main" id="go1">컴퓨터랑 하기</button>
+  </div>
+  <div class="row"><button class="small" id="keys">키보드로 해보기</button><button class="small" id="fs">전체 화면</button></div>
+  <p class="keys">키보드: 1P는 A, 2P는 L 키로 점프</p>
+  <div id="status"></div>
+</section>
+
+<section id="ready" class="screen">
+  <h2 id="rmsg">자리에 서서 한 번 점프하세요!</h2>
+  <p id="rsub" style="color:#fff;text-shadow:2px 2px 0 var(--ink)">카메라에서 2~3걸음 뒤로, 머리부터 발까지 보이게 서 주세요</p>
+  <button class="small" id="skip" style="margin-top:auto;margin-bottom:3vh">그냥 시작</button>
+</section>
+
+<section id="result" class="screen">
+  <div class="big" id="winner">1P 승리!</div>
+  <h2 id="final">0 : 0</h2>
+  <p id="detail"></p>
+  <div class="row"><button class="main" id="again">한 판 더</button><button id="home">처음으로</button></div>
+</section>
+
+<script type="module">
+{
+const $ = id => document.getElementById(id);
+const cv = $('c'), g = cv.getContext('2d'), video = $('v');
+let W = 0, H = 0;
+function resize(){ const d = Math.min(devicePixelRatio||1, 2); W = innerWidth; H = innerHeight; cv.width = W*d; cv.height = H*d; g.setTransform(d,0,0,d,0,0); }
+addEventListener('resize', resize); resize();
+
+const COL = ['#2f6bff','#ff4f6d'], NAME = ['1P','2P'], LEN = 60;
+let mode = 'title', input = 'cam', vsCpu = false;
+let landmarker = null, stream = null, lastVT = -1, poses = [];
+let ac = null, master = null, noiseBuf = null, musicNext = 0, musicStep = 0;
+let t0 = 0, now = 0, sched = [], players = [];
+const trk = [mkTrk(), mkTrk()];
+function mkTrk(){ return {seen:0, lost:99, base:0, sw:0, y:0, cool:0, ready:false, pts:null, flag:false}; }
+function mkPlayer(i){ return {i, score:0, stars:0, clears:0, hits:0, jt:-9, objs:[], next:0, hitT:-9, bob:0, pops:[]}; }
+
+// ---------- 오디오 ----------
+function audioInit(){
+  if (ac) return;
+  ac = new (window.AudioContext||window.webkitAudioContext)();
+  master = ac.createGain(); master.gain.value = 0.6; master.connect(ac.destination);
+  noiseBuf = ac.createBuffer(1, ac.sampleRate/2, ac.sampleRate); const d = noiseBuf.getChannelData(0); for (let i=0;i<d.length;i++) d[i] = Math.random()*2-1;
+}
+function tone(t,f,type,a,dur,f2){ const o = ac.createOscillator(), gn = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f,t); if (f2) o.frequency.exponentialRampToValueAtTime(f2,t+dur); gn.gain.setValueAtTime(a,t); gn.gain.exponentialRampToValueAtTime(0.0008,t+dur); o.connect(gn); gn.connect(master); o.start(t); o.stop(t+dur+0.02); }
+function nz(t,f,a,dur){ const s = ac.createBufferSource(), fl = ac.createBiquadFilter(), gn = ac.createGain(); s.buffer = noiseBuf; fl.type='highpass'; fl.frequency.value = f; gn.gain.setValueAtTime(a,t); gn.gain.exponentialRampToValueAtTime(0.0008,t+dur); s.connect(fl); fl.connect(gn); gn.connect(master); s.start(t); s.stop(t+dur+0.02); }
+const sfx = {
+  jump(){ if(ac) tone(ac.currentTime,330,'square',0.12,0.18,660); },
+  star(){ if(!ac) return; const t = ac.currentTime; tone(t,988,'triangle',0.25,0.1); tone(t+0.07,1319,'triangle',0.25,0.18); },
+  clear(){ if(ac) tone(ac.currentTime,660,'triangle',0.15,0.1); },
+  hit(){ if(!ac) return; const t = ac.currentTime; tone(t,180,'sawtooth',0.2,0.3,60); nz(t,800,0.2,0.15); },
+  beep(hi){ if(ac) tone(ac.currentTime,hi?1046:523,'square',0.15,hi?0.4:0.15); },
+};
+const MEL = [523,0,659,0,784,659,523,0, 587,0,698,0,880,698,587,0, 523,0,659,0,784,880,784,659, 587,659,698,587,523,0,392,0];
+const BAS = [131,131,98,98,147,147,110,110];
+function music(){
+  if (mode !== 'play' || !ac) return;
+  const step = 60/140/2;
+  while (musicNext < ac.currentTime + 0.15){
+    const t = musicNext, s = musicStep;
+    if (s % 4 === 0) tone(t,120,'sine',0.5,0.16,45);
+    if (s % 4 === 2) nz(t,2500,0.18,0.08);
+    nz(t,8000,0.05,0.03);
+    if (s % 2 === 0) tone(t, BAS[Math.floor(s/8)%8], 'triangle', 0.25, step*1.6);
+    const m = MEL[s % 32]; if (m) tone(t, m, 'square', 0.05, step*0.9);
+    musicNext += step; musicStep++;
+  }
+}
+
+// ---------- 동작 인식 ----------
+async function loadPose(){
+  $('status').textContent = '동작 인식 불러오는 중…';
+  const base = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
+  const vision = await import(base + '/vision_bundle.mjs');
+  const files = await vision.FilesetResolver.forVisionTasks(base + '/wasm');
+  const opt = d => ({baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task', delegate:d}, runningMode:'VIDEO', numPoses:2, minPoseDetectionConfidence:0.5, minTrackingConfidence:0.5});
+  try { landmarker = await vision.PoseLandmarker.createFromOptions(files, opt('GPU')); }
+  catch(e){ landmarker = await vision.PoseLandmarker.createFromOptions(files, opt('CPU')); }
+}
+async function startCam(){
+  $('status').textContent = '카메라 켜는 중…';
+  stream = await navigator.mediaDevices.getUserMedia({video:{width:960,height:540,facingMode:'user'}, audio:false});
+  video.srcObject = stream; await video.play();
+}
+function detect(){
+  if (!landmarker || video.readyState < 2 || video.currentTime === lastVT) return;
+  lastVT = video.currentTime;
+  const r = landmarker.detectForVideo(video, performance.now());
+  const vw = video.videoWidth, vh = video.videoHeight;
+  poses = (r.landmarks || []).map(lm => {
+    const P = i => ({x:(1-lm[i].x)*vw, y:lm[i].y*vh, ok:(lm[i].visibility ?? 1) > 0.4});
+    const ls = P(11), rs = P(12), lh = P(23), rh = P(24);
+    if (!ls.ok || !rs.ok) return null;
+    const hipOk = lh.ok && rh.ok;
+    const cx = (ls.x+rs.x)/2;
+    return {cx, nx: cx/vw, y: hipOk ? (lh.y+rh.y)/2 : (ls.y+rs.y)/2, sw: Math.hypot(ls.x-rs.x, ls.y-rs.y), lm: lm.map((p,i) => P(i))};
+  }).filter(Boolean).sort((a,b) => a.cx - b.cx);
+  const slot = [null, null];
+  if (vsCpu){ if (poses.length) slot[0] = poses.reduce((a,b) => Math.abs(a.nx-0.5) < Math.abs(b.nx-0.5) ? a : b); }
+  else if (poses.length >= 2){ slot[0] = poses[0]; slot[1] = poses[poses.length-1]; }
+  else if (poses.length === 1){ slot[poses[0].nx < 0.5 ? 0 : 1] = poses[0]; }
+  slot.forEach((p,i) => {
+    const k = trk[i];
+    if (!p){ k.lost++; k.seen = 0; k.pts = null; return; }
+    k.lost = 0; k.seen++; k.pts = p.lm;
+    k.sw = k.sw ? k.sw*0.9 + p.sw*0.1 : p.sw;
+    if (k.seen < 3){ k.base = p.y; k.y = p.y; return; }
+    k.y = k.y*0.4 + p.y*0.6;
+    const rise = (k.base - k.y) / k.sw;           // 서 있는 자리보다 얼마나 올라갔나 (어깨너비 단위)
+    if (k.y > k.base) k.base = k.base*0.6 + k.y*0.4;           // 내려가면 빨리 따라감
+    else if (rise < 0.12) k.base += (k.y - k.base)*0.03;          // 서 있을 땐 천천히 맞춤
+    if (rise > 0.22 && !k.flag && performance.now() > k.cool){ k.flag = true; k.cool = performance.now() + 420; onJump(i); }
+    if (rise < 0.08) k.flag = false;
+  });
+}
+
+// ---------- 게임 ----------
+function makeSchedule(){
+  const s = []; let t = 3.2;
+  while (t < LEN - 1.5){
+    const p = t/LEN, r = Math.random();
+    if (r < 0.62) s.push({t, k:'h', star: Math.random() < 0.35});
+    else if (r < 0.82) s.push({t, k:'s'});
+    else { s.push({t, k:'h'}); s.push({t: t + 0.55 - p*0.12, k:'h'}); t += 0.6; }
+    t += (2.1 - p*0.9) * (0.75 + Math.random()*0.5);
+  }
+  return s;
+}
+function geo(i){
+  const pw = W/2, x0 = i*pw, gy = H*0.74, R = Math.min(pw*0.11, H*0.085);
+  return {x0, pw, gy, R, cx: x0 + pw*0.24, jh: H*0.3, spd: pw / (2.2 - 0.7*Math.min(1, now/LEN))};
+}
+const JT = 0.62;
+function jumpY(p){ const t = (now - p.jt)/JT; return t >= 0 && t <= 1 ? 4*t*(1-t) : 0; }
+function onJump(i){
+  if (mode === 'ready'){ trk[i].ready = true; sfx.beep(false); return; }
+  if (mode !== 'play' || now < 0) return;
+  const p = players[i]; if (!p || (vsCpu && i === 1)) return;
+  if (now - p.jt >= JT*0.85){ p.jt = now; sfx.jump(); }
+}
+function start(){
+  audioInit(); ac.resume();
+  sched = makeSchedule(); players = [mkPlayer(0), mkPlayer(1)];
+  t0 = ac.currentTime + 3.5; musicNext = t0; musicStep = 0; mode = 'play'; lastCount = 4;
+  showScreen('');
+}
+let lastCount = 4;
+function finish(){
+  mode = 'result';
+  const [a, b] = players;
+  $('winner').textContent = a.score === b.score ? '무승부!' : (a.score > b.score ? '1P 승리!' : (vsCpu ? '컴퓨터 승리!' : '2P 승리!'));
+  $('winner').style.color = a.score === b.score ? '#ffd23f' : COL[a.score > b.score ? 0 : 1];
+  $('final').textContent = `${a.score} : ${b.score}`;
+  $('detail').textContent = `1P — 넘기 ${a.clears} · 별 ${a.stars} · 꽈당 ${a.hits}   |   ${vsCpu?'컴퓨터':'2P'} — 넘기 ${b.clears} · 별 ${b.stars} · 꽈당 ${b.hits}`;
+  showScreen('result'); sfx.beep(true);
+}
+function showScreen(id){ for (const s of document.querySelectorAll('.screen')) s.classList.toggle('on', s.id === id); }
+
+function update(dt){
+  for (const p of players){
+    const q = geo(p.i);
+    while (p.next < sched.length && sched[p.next].t <= now){ const e = sched[p.next++]; p.objs.push({k:e.k, star:e.star, x: q.x0 + q.pw + q.R, done:false, got:false, cpu: Math.random() < 0.86}); }
+    const y = jumpY(p);
+    for (const o of p.objs){
+      o.x -= q.spd*dt;
+      const dx = o.x - q.cx;
+      if (vsCpu && p.i === 1 && o.k === 'h' && !o.done && o.cpu && dx < q.R*1.9 && dx > 0 && now - p.jt >= JT*0.85){ p.jt = now; }
+      if (o.k === 'h' && !o.done){
+        const hh = q.R*1.15;
+        if (Math.abs(dx) < q.R*0.85 && y*q.jh < hh*0.9){ o.done = true; p.hits++; p.hitT = now; p.score = Math.max(0, p.score-1); p.pops.push({x:q.cx, y:q.gy-q.R*2.5, s:'꽈당! -1', c:'#b00030', t:now}); sfx.hit(); }
+        else if (dx < -q.R){ o.done = true; p.clears++; p.score += 1; p.pops.push({x:q.cx, y:q.gy-q.R*2.5-y*q.jh, s:'+1', c:'#fff', t:now}); sfx.clear(); }
+      }
+      if ((o.k === 's' || o.star) && !o.got){
+        const sy = q.gy - q.jh*0.85 - q.R;
+        if (Math.abs(dx) < q.R*1.1 && Math.abs((q.gy - q.R - y*q.jh) - sy) < q.R*1.4){ o.got = true; p.stars++; p.score += 2; p.pops.push({x:q.cx, y:sy-q.R, s:'별 +2', c:'#ffd23f', t:now}); sfx.star(); }
+      }
+    }
+    p.objs = p.objs.filter(o => o.x > q.x0 - q.R*3);
+    p.pops = p.pops.filter(o => now - o.t < 0.8);
+  }
+}
+
+// ---------- 그리기 ----------
+function drawPanel(i){
+  const q = geo(i), p = players[i];
+  g.save(); g.beginPath(); g.rect(q.x0, 0, q.pw, H); g.clip();
+  const sk = g.createLinearGradient(0,0,0,q.gy); sk.addColorStop(0, i ? '#ffb3c1' : '#9ed8ff'); sk.addColorStop(1, '#e8f7ff');
+  g.fillStyle = sk; g.fillRect(q.x0, 0, q.pw, q.gy);
+  // 구름·언덕 (흘러감)
+  const sh = (now*q.spd*0.15) % q.pw;
+  g.fillStyle = 'rgba(255,255,255,.9)';
+  for (let k=0;k<3;k++){ const x = q.x0 + ((k*q.pw*0.45 - sh*0.6) % (q.pw*1.3) + q.pw*1.3) % (q.pw*1.3) - q.pw*0.15, y = H*(0.14 + k*0.09); cloud(x, y, q.R*0.9); }
+  g.fillStyle = i ? '#7fd08f' : '#6cc781';
+  for (let k=0;k<4;k++){ const x = q.x0 + ((k*q.pw*0.38 - sh) % (q.pw*1.5) + q.pw*1.5) % (q.pw*1.5) - q.pw*0.25; g.beginPath(); g.ellipse(x, q.gy, q.pw*0.22, H*0.13, 0, Math.PI, 0); g.fill(); }
+  g.fillStyle = '#3fbf5f'; g.fillRect(q.x0, q.gy, q.pw, H - q.gy);
+  g.fillStyle = '#8b5a2b'; g.fillRect(q.x0, q.gy + H*0.04, q.pw, H);
+  g.fillStyle = '#2e9e4a'; for (let x = q.x0 - ((now*q.spd) % 40); x < q.x0 + q.pw; x += 40) g.fillRect(x, q.gy, 20, 8);
+  if (p){
+    for (const o of p.objs){
+      if (o.k === 'h' && !(o.done && p.hitT === now)) hurdle(o.x, q.gy, q.R, o.done && p.hits && now - p.hitT < 0.5);
+      if ((o.k === 's' || o.star) && !o.got) star(o.x, q.gy - q.jh*0.85 - q.R, q.R*0.6, now);
+    }
+    const y = jumpY(p), hurt = now - p.hitT < 0.6;
+    blob(q.cx, q.gy - y*q.jh, q.R, COL[i], hurt, y, now);
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    for (const o of p.pops){ const a = (now - o.t)/0.8; g.globalAlpha = 1 - a; g.fillStyle = o.c; g.strokeStyle = '#14213d'; g.lineWidth = 5; g.font = `${Math.round(q.R*0.75)}px Jua`; g.strokeText(o.s, o.x, o.y - a*40); g.fillText(o.s, o.x, o.y - a*40); }
+    g.globalAlpha = 1;
+    // 점수판
+    g.fillStyle = COL[i]; g.strokeStyle = '#14213d'; g.lineWidth = 4;
+    const bx = i ? q.x0 + q.pw - 24 - q.pw*0.3 : q.x0 + 24;
+    g.beginPath(); g.roundRect(bx, 20, q.pw*0.3, H*0.12, 16); g.fill(); g.stroke();
+    g.fillStyle = '#fff'; g.textAlign = 'center'; g.font = `${Math.round(H*0.033)}px Jua`; g.fillText(i && vsCpu ? '컴퓨터' : NAME[i], bx + q.pw*0.15, 20 + H*0.032);
+    g.font = `${Math.round(H*0.06)}px Jua`; g.fillText(p.score, bx + q.pw*0.15, 20 + H*0.085);
+    if (input === 'cam' && !(vsCpu && i === 1) && trk[i].lost > 25){ g.fillStyle = 'rgba(20,33,61,.75)'; g.fillRect(q.x0, H*0.42, q.pw, H*0.1); g.fillStyle = '#ffd23f'; g.font = `${Math.round(H*0.035)}px Jua`; g.fillText(NAME[i] + '가 안 보여요!', q.x0 + q.pw/2, H*0.47); }
+  }
+  g.restore();
+}
+function cloud(x,y,r){ g.beginPath(); g.arc(x,y,r,0,7); g.arc(x+r,y-r*0.4,r*1.1,0,7); g.arc(x+r*2,y,r*0.9,0,7); g.fill(); }
+function hurdle(x, gy, R, red){
+  const w = R*1.1, h = R*1.15;
+  g.fillStyle = red ? '#ff8a3d' : '#ff9f1c'; g.strokeStyle = '#14213d'; g.lineWidth = 4;
+  g.beginPath(); g.roundRect(x - w/2, gy - h, w, h, 8); g.fill(); g.stroke();
+  g.strokeStyle = '#c96a00'; g.lineWidth = 4; g.beginPath(); g.moveTo(x - w/2 + 6, gy - h/2); g.lineTo(x + w/2 - 6, gy - h/2); g.moveTo(x, gy - h + 6); g.lineTo(x, gy - 6); g.stroke();
+}
+function star(x, y, r, t){
+  g.save(); g.translate(x, y + Math.sin(t*6)*r*0.15); g.rotate(Math.sin(t*3)*0.2);
+  g.fillStyle = '#ffd23f'; g.strokeStyle = '#14213d'; g.lineWidth = 4; g.beginPath();
+  for (let k=0;k<10;k++){ const a = -Math.PI/2 + k*Math.PI/5, rr = k%2 ? r*0.45 : r; g.lineTo(Math.cos(a)*rr, Math.sin(a)*rr); }
+  g.closePath(); g.fill(); g.stroke(); g.restore();
+}
+function blob(x, y, R, col, hurt, air, t){
+  const sq = air > 0 ? 1 + air*0.08 : 1 + Math.sin(t*14)*0.03;
+  g.save(); g.translate(x, y - R);
+  if (hurt) g.rotate(Math.sin(t*30)*0.25);
+  g.fillStyle = 'rgba(0,0,0,.18)'; g.beginPath(); g.ellipse(0, R + air*R*2.6 + 2, R*0.9*(1 - air*0.4), R*0.18, 0, 0, 7); g.fill();
+  g.scale(1/sq, sq);
+  g.fillStyle = col; g.strokeStyle = '#14213d'; g.lineWidth = 4;
+  g.beginPath(); g.ellipse(-R*0.45, R*0.92, R*0.28, R*0.16, 0, 0, 7); g.ellipse(R*0.45, R*0.92, R*0.28, R*0.16, 0, 0, 7); g.fill(); g.stroke();
+  g.beginPath(); g.ellipse(0, 0, R, R*0.95, 0, 0, 7); g.fill(); g.stroke();
+  g.fillStyle = 'rgba(255,255,255,.35)'; g.beginPath(); g.ellipse(-R*0.35, -R*0.45, R*0.3, R*0.18, -0.5, 0, 7); g.fill();
+  g.fillStyle = '#fff'; g.beginPath(); g.ellipse(R*0.12, -R*0.12, R*0.24, R*0.3, 0, 0, 7); g.ellipse(R*0.62, -R*0.12, R*0.22, R*0.28, 0, 0, 7); g.fill();
+  g.fillStyle = '#14213d';
+  if (hurt){ g.font = `${R*0.5}px Jua`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('x', R*0.14, -R*0.1); g.fillText('x', R*0.62, -R*0.1); }
+  else { g.beginPath(); g.arc(R*0.2, -R*0.08, R*0.11, 0, 7); g.arc(R*0.68, -R*0.08, R*0.1, 0, 7); g.fill(); }
+  g.beginPath(); if (air > 0 || hurt) g.ellipse(R*0.42, R*0.35, R*0.13, R*0.16, 0, 0, 7); else g.arc(R*0.42, R*0.25, R*0.18, 0.2, Math.PI - 0.2); air > 0 || hurt ? g.fill() : g.stroke();
+  g.fillStyle = 'rgba(255,120,150,.5)'; g.beginPath(); g.arc(-R*0.15, R*0.2, R*0.12, 0, 7); g.arc(R*0.9, R*0.2, R*0.1, 0, 7); g.fill();
+  g.restore();
+}
+function drawCam(){
+  if (input !== 'cam' || !stream) return;
+  const vw = video.videoWidth || 16, vh = video.videoHeight || 9;
+  const w = mode === 'ready' ? Math.min(W*0.62, H*0.55*vw/vh) : Math.min(W*0.22, 300), h = w*vh/vw, x = (W - w)/2, y = mode === 'ready' ? H*0.3 : H - h - 14;
+  g.save(); g.fillStyle = '#14213d'; g.beginPath(); g.roundRect(x-5, y-5, w+10, h+10, 14); g.fill();
+  g.beginPath(); g.roundRect(x, y, w, h, 10); g.clip();
+  g.translate(x + w, y); g.scale(-1, 1); g.drawImage(video, 0, 0, w, h); g.setTransform(1,0,0,1,0,0);
+  g.restore();
+  g.save(); g.beginPath(); g.roundRect(x, y, w, h, 10); g.clip();
+  g.strokeStyle = 'rgba(255,255,255,.6)'; g.setLineDash([10,10]); g.lineWidth = 3; g.beginPath(); g.moveTo(x + w/2, y); g.lineTo(x + w/2, y + h); g.stroke(); g.setLineDash([]);
+  trk.forEach((k,i) => {
+    if (!k.pts || (vsCpu && i === 1)) return;
+    g.fillStyle = COL[i];
+    for (const j of [0,11,12,13,14,15,16,23,24,25,26,27,28]){ const p = k.pts[j]; if (!p.ok) continue; g.beginPath(); g.arc(x + p.x/vw*w, y + p.y/vh*h, Math.max(3, w*0.008), 0, 7); g.fill(); }
+    const hd = k.pts[0];
+    g.font = `${Math.round(w*0.05)}px Jua`; g.textAlign = 'center'; g.fillStyle = '#fff'; g.strokeStyle = COL[i]; g.lineWidth = 5;
+    g.strokeText(NAME[i], x + hd.x/vw*w, y + hd.y/vh*h - w*0.06); g.fillText(NAME[i], x + hd.x/vw*w, y + hd.y/vh*h - w*0.06);
+  });
+  if (mode === 'ready'){
+    g.font = `${Math.round(w*0.045)}px Jua`; g.textAlign = 'center';
+    [0,1].forEach(i => { if (vsCpu && i === 1) return; const k = trk[i]; const s = k.ready ? '준비 완료!' : k.pts ? '점프해 보세요' : NAME[i] + ' 자리'; g.fillStyle = k.ready ? '#ffd23f' : '#fff'; g.strokeStyle = '#14213d'; g.lineWidth = 6; g.strokeText(s, x + w*(i ? 0.75 : 0.25), y + h - w*0.04); g.fillText(s, x + w*(i ? 0.75 : 0.25), y + h - w*0.04); });
+  }
+  g.restore();
+}
+
+// ---------- 루프 ----------
+let lastT = performance.now();
+function frame(t){
+  const dt = Math.min((t - lastT)/1000, 0.05); lastT = t;
+  if (input === 'cam') detect();
+  if (mode === 'play'){
+    now = ac.currentTime - t0; music();
+    if (now < 0){ const c = Math.ceil(-now); if (c !== lastCount && c <= 3){ lastCount = c; sfx.beep(false); } }
+    else if (lastCount !== 0){ lastCount = 0; sfx.beep(true); }
+    if (now >= 0) update(dt);
+    if (now >= LEN) finish();
+  } else now += dt*0.3;
+  drawPanel(0); drawPanel(1);
+  g.fillStyle = '#14213d'; g.fillRect(W/2 - 3, 0, 6, H);
+  if (mode === 'play'){
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    const left = Math.max(0, Math.ceil(LEN - Math.max(0, now)));
+    g.fillStyle = '#14213d'; g.beginPath(); g.roundRect(W/2 - 60, 16, 120, 64, 18); g.fill();
+    g.fillStyle = left <= 10 ? '#ffd23f' : '#fff'; g.font = '44px Jua'; g.fillText(left, W/2, 50);
+    if (now < 0.8){ const s = now < 0 ? String(Math.ceil(-now)) : '시작!'; g.font = `${Math.round(H*0.2)}px Jua`; g.lineWidth = 10; g.strokeStyle = '#14213d'; g.fillStyle = '#ffd23f'; g.strokeText(s, W/2, H*0.42); g.fillText(s, W/2, H*0.42); }
+  }
+  drawCam();
+  if (mode === 'ready'){
+    const need = vsCpu ? [0] : [0,1];
+    const anyReady = trk[0].ready || trk[1].ready;
+    if (vsCpu && !trk[0].ready && trk[1].ready) trk[0].ready = true;
+    if (need.every(i => trk[i].ready) || (vsCpu && anyReady)) start();
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+// ---------- 버튼 ----------
+async function camFlow(cpu){
+  vsCpu = cpu; audioInit(); ac.resume();
+  try {
+    if (!stream) await startCam();
+    if (!landmarker) await loadPose();
+    $('status').textContent = ''; input = 'cam'; toReady();
+  } catch(e){
+    console.error(e);
+    $('status').textContent = e && e.name === 'NotAllowedError' ? '카메라 권한을 허용해 주세요.' : '카메라나 동작 인식을 켜지 못했어요. 인터넷과 카메라를 확인해 주세요.';
+  }
+}
+function toReady(){
+  trk.forEach(k => k.ready = false); players = []; mode = 'ready'; showScreen('ready');
+  $('rmsg').textContent = vsCpu ? '가운데 서서 한 번 점프하세요!' : '둘이 나란히 서서 각자 한 번 점프!';
+}
+$('go2').onclick = () => camFlow(false);
+$('go1').onclick = () => camFlow(true);
+$('keys').onclick = () => { input = 'keys'; vsCpu = false; start(); };
+$('skip').onclick = () => start();
+$('again').onclick = () => input === 'cam' ? toReady() : start();
+$('home').onclick = () => { mode = 'title'; players = []; showScreen('title'); };
+$('fs').onclick = () => { const d = document.documentElement; (document.fullscreenElement ? document.exitFullscreen() : d.requestFullscreen?.())?.catch?.(()=>{}); };
+addEventListener('keydown', e => { if (e.repeat) return; const k = e.key.toLowerCase(); if (k === 'a') onJump(0); if (k === 'l') onJump(1); if (k === 'escape' && mode === 'play') finish(); });
+}
+</script>
+</body>
+</html>
