@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>두더지 잡기</title>
+<meta name="claude:search" content="웹캠으로 손 동작을 인식하는 두더지 잡기 모션 게임. 카메라에 비친 내 몸 주변 구멍에서 두더지가 튀어나오면 손으로 때려 점수를 얻고, 황금 두더지는 보너스, 폭탄은 피해야 한다. 둘이 나란히 서서 점수 대결도 가능.">
+<link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@500;700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../motion-kit/kit.css">
+<style>:root{--bg:#5cc46b;--veil:rgba(92,196,107,.88);--cool:#8b5a2b;--hot:#ff9f1c}</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<section id="title" class="screen on">
+  <h1>두더지 잡기</h1>
+  <p>내 몸 주변 구멍에서 두더지가 쏙! 손으로 때려 잡으세요. 황금 두더지는 3점, 폭탄은 피하세요.</p>
+  <div class="row"><button class="main" id="go1">혼자 하기</button><button class="main" id="go2">둘이 대결</button></div>
+  <div class="row"><button class="small" id="mouse">마우스로 해보기</button><button class="small" id="fs">전체 화면</button></div>
+  <div class="status" id="status"></div>
+  <p class="hint" id="best"></p>
+</section>
+<section id="ready" class="screen clear">
+  <h2 id="rmsg">카메라 앞에 서 주세요</h2>
+  <p>2~3걸음 뒤로 가서 머리부터 허리, 양팔이 보이게 서면 시작해요</p>
+  <button class="small" id="skip" style="margin-top:auto;margin-bottom:3vh">그냥 시작</button>
+</section>
+<section id="result" class="screen">
+  <div class="big" id="winner"></div>
+  <h2 id="final"></h2>
+  <div class="stats" id="stats"></div>
+  <p id="rbest"></p>
+  <div class="row"><button class="main" id="again">한 판 더</button><button id="home">처음으로</button></div>
+</section>
+<a class="home" href="/">← 오락실</a>
+<script type="module">
+import {$, makeCanvas, showScreen, toggleFull, best, Pose, Sound, Music, startCamera, FX} from '../motion-kit/kit.js';
+{
+const C = makeCanvas($('c')), g = C.g, fx = new FX(), music = new Music(128, 3);
+const LEN = 60, COL = ['#2f6bff', '#ff4f6d'];
+// 몸 기준 구멍 위치(어깨너비 단위)
+const HOLES = [[-1.9,-0.1],[-1.6,-1.35],[-0.65,-2.05],[0.65,-2.05],[1.6,-1.35],[1.9,-0.1],[-1.5,1.0],[1.5,1.0]];
+let mode = 'title', input = 'cam', nP = 1, slots = [], sched = [], t0 = 0, now = 0, readyN = 0, mouse = {x:-999, y:-999, down:0};
+
+function mkSlot(i){ return {i, score:0, hit:0, gold:0, boom:0, miss:0, sm:null, moles:[], next:0, hands:[], lost:0, shake:0}; }
+function makeSched(){
+  const s = []; let t = 1;
+  while (t < LEN - 1){ const p = t/LEN, r = Math.random(); s.push({t, h: Math.floor(Math.random()*8), k: r < 0.13 ? 'bomb' : r < 0.25 ? 'gold' : 'mole', d: 1.35 - p*0.55}); t += (0.95 - p*0.45)*(0.7 + Math.random()*0.6); }
+  return s;
+}
+function bestTxt(){ $('best').textContent = '혼자 하기 최고 점수 ' + best('mole') + '점'; }
+bestTxt();
+
+// 사람 → 화면 기준(어깨 중심, 어깨너비 px)
+function track(){
+  if (input !== 'cam') { const s = slots[0]; if (s){ s.sm = {x: C.W/2, y: C.H*0.55, w: Math.min(C.W, C.H*1.3)*0.16}; s.hands = mouse.x > -900 ? [{x: mouse.x, y: mouse.y, ok: true, click: mouse.down > 0}] : []; s.lost = 0; } return; }
+  Pose.detect();
+  const cv = Pose.cover(C.W, C.H), ps = Pose.persons;
+  let as = [];
+  if (nP === 1) as = [Pose.main()];
+  else if (ps.length >= 2) as = [ps[0], ps[ps.length - 1]];
+  else if (ps.length === 1) as = ps[0].cx < 0.5 ? [ps[0], null] : [null, ps[0]];
+  else as = [null, null];
+  slots.forEach((s, i) => {
+    const p = as[i];
+    if (!p){ s.lost++; s.hands = []; return; }
+    s.lost = 0;
+    const c = cv.map({x: p.cx, y: p.cy}), w = p.sw*cv.dh;
+    s.sm = s.sm ? {x: s.sm.x*0.7 + c.x*0.3, y: s.sm.y*0.7 + c.y*0.3, w: s.sm.w*0.85 + w*0.15} : {x: c.x, y: c.y, w};
+    s.hands = Pose.hands(p).filter(h => h.ok).map(h => cv.map(h));
+    s.head = cv.map(p.pts[0]);
+  });
+}
+const holeXY = (s, h) => ({x: s.sm.x + HOLES[h][0]*s.sm.w, y: s.sm.y + HOLES[h][1]*s.sm.w, r: s.sm.w*0.42});
+
+function update(){
+  for (const s of slots){
+    while (s.next < sched.length && sched[s.next].t <= now){ const e = sched[s.next++]; if (!s.moles.some(m => m.h === e.h)) s.moles.push({...e, hitT: -1}); }
+    if (!s.sm) continue;
+    for (const m of s.moles){
+      const age = now - m.t;
+      if (m.hitT < 0 && age > 0.12 && age < m.d - 0.08){
+        const q = holeXY(s, m.h), y = q.y - q.r*0.9;
+        if (s.hands.some(h => (input === 'cam' || h.click) && Math.hypot(h.x - q.x, h.y - y) < q.r*1.35)) whack(s, m, q);
+      }
+      if (m.hitT < 0 && age >= m.d && m.k !== 'bomb'){ m.hitT = -2; s.miss++; }
+    }
+    s.moles = s.moles.filter(m => now - m.t < m.d && !(m.hitT >= 0 && now - m.hitT > 0.35));
+  }
+  mouse.down = 0;
+}
+function whack(s, m, q){
+  m.hitT = now;
+  if (m.k === 'bomb'){ s.score = Math.max(0, s.score - 2); s.boom++; s.shake = 0.4; Sound.bad(); fx.burst(q.x, q.y - q.r, ['#333', '#ff6b00', '#ffd23f'], 30, 600); fx.text(q.x, q.y - q.r*2, '펑! -2', '#ff6b00', q.r*0.9); return; }
+  const v = m.k === 'gold' ? 3 : 1; s.score += v; s.hit++; if (v > 1) s.gold++;
+  v > 1 ? Sound.great() : Sound.pop();
+  fx.burst(q.x, q.y - q.r, v > 1 ? ['#ffd23f', '#fff', '#ffb000'] : ['#fff', COL[s.i], '#ffd23f'], v > 1 ? 34 : 20);
+  fx.text(q.x, q.y - q.r*2, '+' + v, v > 1 ? '#ffd23f' : '#fff', q.r*0.9);
+}
+
+// ---------- 그리기 ----------
+function drawHole(q){ g.fillStyle = '#3b2412'; g.beginPath(); g.ellipse(q.x, q.y, q.r, q.r*0.38, 0, 0, 7); g.fill(); g.strokeStyle = '#8b5a2b'; g.lineWidth = q.r*0.14; g.stroke(); }
+function drawMole(q, m){
+  const age = now - m.t, up = m.hitT >= 0 ? Math.max(0, 1 - (now - m.hitT)/0.3) : Math.min(1, age/0.12, (m.d - age)/0.12);
+  if (up <= 0) return;
+  const R = q.r*0.78, cy = q.y - up*R*1.35;
+  g.save(); g.beginPath(); g.rect(q.x - q.r*1.5, q.y - q.r*4, q.r*3, q.r*4); g.ellipse(q.x, q.y, q.r, q.r*0.38, 0, 0, Math.PI); g.clip();
+  const hit = m.hitT >= 0;
+  if (m.k === 'bomb'){
+    g.fillStyle = '#222'; g.strokeStyle = '#000'; g.lineWidth = 4; g.beginPath(); g.arc(q.x, cy, R*0.9, 0, 7); g.fill(); g.stroke();
+    g.strokeStyle = '#8b5a2b'; g.lineWidth = R*0.12; g.beginPath(); g.moveTo(q.x + R*0.4, cy - R*0.75); g.quadraticCurveTo(q.x + R*0.8, cy - R*1.3, q.x + R*0.5, cy - R*1.45); g.stroke();
+    g.fillStyle = Math.sin(now*40) > 0 ? '#ffd23f' : '#ff6b00'; g.beginPath(); g.arc(q.x + R*0.5, cy - R*1.48, R*0.16, 0, 7); g.fill();
+    g.fillStyle = '#fff'; g.beginPath(); g.ellipse(q.x - R*0.3, cy - R*0.3, R*0.2, R*0.12, -0.6, 0, 7); g.fill();
+    g.fillStyle = '#ff4f6d'; g.font = `${R*0.55}px Jua`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('폭탄', q.x, cy + R*0.25);
+  } else {
+    const gold = m.k === 'gold';
+    g.fillStyle = gold ? '#ffc93c' : '#9b6a3c'; g.strokeStyle = '#3b2412'; g.lineWidth = 4;
+    g.beginPath(); g.ellipse(q.x, cy + R*0.4, R, R*1.25, 0, 0, 7); g.fill(); g.stroke();
+    g.fillStyle = gold ? '#fff1b8' : '#e8c39e'; g.beginPath(); g.ellipse(q.x, cy + R*0.35, R*0.55, R*0.45, 0, 0, 7); g.fill();
+    g.fillStyle = '#3b2412';
+    if (hit){ g.lineWidth = 4; for (const sx of [-1, 1]){ g.beginPath(); g.moveTo(q.x + sx*R*0.45 - R*0.12, cy - R*0.4); g.lineTo(q.x + sx*R*0.45 + R*0.12, cy - R*0.2); g.moveTo(q.x + sx*R*0.45 + R*0.12, cy - R*0.4); g.lineTo(q.x + sx*R*0.45 - R*0.12, cy - R*0.2); g.stroke(); } }
+    else { g.beginPath(); g.arc(q.x - R*0.42, cy - R*0.3, R*0.11, 0, 7); g.arc(q.x + R*0.42, cy - R*0.3, R*0.11, 0, 7); g.fill(); }
+    g.fillStyle = '#ff7aa2'; g.beginPath(); g.ellipse(q.x, cy + R*0.05, R*0.2, R*0.14, 0, 0, 7); g.fill();
+    g.fillStyle = '#fff'; g.fillRect(q.x - R*0.12, cy + R*0.22, R*0.11, R*0.18); g.fillRect(q.x + R*0.01, cy + R*0.22, R*0.11, R*0.18);
+    if (gold){ g.fillStyle = '#ffd23f'; g.strokeStyle = '#b07800'; g.lineWidth = 3; g.beginPath(); const y0 = cy - R*0.85; g.moveTo(q.x - R*0.45, y0); g.lineTo(q.x - R*0.45, y0 - R*0.4); g.lineTo(q.x - R*0.2, y0 - R*0.15); g.lineTo(q.x, y0 - R*0.5); g.lineTo(q.x + R*0.2, y0 - R*0.15); g.lineTo(q.x + R*0.45, y0 - R*0.4); g.lineTo(q.x + R*0.45, y0); g.closePath(); g.fill(); g.stroke(); }
+  }
+  g.restore();
+}
+function drawHand(h, c, s){
+  g.save(); g.translate(h.x, h.y); g.rotate(-0.5);
+  g.fillStyle = '#c47a3a'; g.strokeStyle = '#14213d'; g.lineWidth = 3; g.fillRect(-s*0.08, 0, s*0.16, s*0.9); g.strokeRect(-s*0.08, 0, s*0.16, s*0.9);
+  g.fillStyle = c; g.beginPath(); g.roundRect(-s*0.45, -s*0.28, s*0.9, s*0.5, s*0.12); g.fill(); g.stroke();
+  g.restore();
+}
+let lastT = performance.now(), lastCount = 9;
+function frame(t){
+  const dt = Math.min((t - lastT)/1000, 0.05); lastT = t;
+  track();
+  if (mode === 'play'){
+    now = Sound.t - t0; music.update();
+    if (now < 0){ const c = Math.ceil(-now); if (c !== lastCount){ lastCount = c; Sound.beep(false); } }
+    else { if (lastCount){ lastCount = 0; Sound.beep(true); } update(); }
+    if (now >= LEN) finish();
+  }
+  // 배경
+  if (input === 'cam' && Pose.video){ Pose.drawVideo(g, C.W, C.H); g.fillStyle = 'rgba(40,120,60,.25)'; g.fillRect(0, 0, C.W, C.H); }
+  else { const gr = g.createLinearGradient(0, 0, 0, C.H); gr.addColorStop(0, '#a6e3ff'); gr.addColorStop(0.35, '#d9f4ff'); gr.addColorStop(0.36, '#6cc97b'); gr.addColorStop(1, '#3f9e4f'); g.fillStyle = gr; g.fillRect(0, 0, C.W, C.H); }
+  let sh = 0;
+  for (const s of slots){
+    if (!s.sm) continue;
+    if (s.shake > 0){ s.shake -= dt; sh = Math.sin(t*0.08)*10*s.shake; }
+    g.save(); g.translate(sh, 0);
+    for (let h = 0; h < 8; h++) drawHole(holeXY(s, h));
+    for (const m of s.moles) drawMole(holeXY(s, m.h), m);
+    for (const h of s.hands) drawHand(h, COL[s.i], s.sm.w*0.8);
+    if (nP === 2 && s.head && input === 'cam' && s.lost < 10){ g.font = `${Math.round(s.sm.w*0.5)}px Jua`; g.textAlign = 'center'; g.lineWidth = 6; g.strokeStyle = '#14213d'; g.fillStyle = COL[s.i]; g.strokeText(s.i ? '2P' : '1P', s.head.x, s.head.y - s.sm.w*0.9); g.fillText(s.i ? '2P' : '1P', s.head.x, s.head.y - s.sm.w*0.9); }
+    g.restore();
+  }
+  fx.draw(g, dt, 'Jua');
+  if (mode === 'play'){
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    slots.forEach(s => { const x = nP === 1 ? 110 : (s.i ? C.W - 110 : 110); g.fillStyle = nP === 1 ? '#8b5a2b' : COL[s.i]; g.strokeStyle = '#14213d'; g.lineWidth = 4; g.beginPath(); g.roundRect(x - 90, 16, 180, 84, 18); g.fill(); g.stroke(); g.fillStyle = '#fff'; g.font = '22px Jua'; g.fillText(nP === 1 ? '점수' : (s.i ? '2P' : '1P'), x, 36); g.font = '46px Jua'; g.fillText(s.score, x, 74);
+      if (input === 'cam' && s.lost > 30){ g.fillStyle = '#ffd23f'; g.font = '28px Jua'; g.lineWidth = 6; g.strokeText((nP === 2 ? (s.i ? '2P' : '1P') + '가 ' : '') + '안 보여요! 한 걸음 뒤로', nP === 2 ? (s.i ? C.W*0.75 : C.W*0.25) : C.W/2, C.H*0.9); g.fillText((nP === 2 ? (s.i ? '2P' : '1P') + '가 ' : '') + '안 보여요! 한 걸음 뒤로', nP === 2 ? (s.i ? C.W*0.75 : C.W*0.25) : C.W/2, C.H*0.9); } });
+    const left = Math.max(0, Math.ceil(LEN - Math.max(0, now)));
+    g.fillStyle = '#14213d'; g.beginPath(); g.roundRect(C.W/2 - 60, 16, 120, 64, 18); g.fill(); g.fillStyle = left <= 10 ? '#ffd23f' : '#fff'; g.font = '44px Jua'; g.fillText(left, C.W/2, 50);
+    if (now < 0.8){ const s = now < 0 ? String(Math.ceil(-now)) : '시작!'; g.font = `${Math.round(C.H*0.2)}px Jua`; g.lineWidth = 10; g.strokeStyle = '#14213d'; g.fillStyle = '#ffd23f'; g.strokeText(s, C.W/2, C.H*0.45); g.fillText(s, C.W/2, C.H*0.45); }
+  }
+  if (mode === 'ready'){
+    const ok = nP === 1 ? Pose.persons.length >= 1 : Pose.persons.length >= 2;
+    readyN = ok ? readyN + 1 : 0;
+    $('rmsg').textContent = ok ? '좋아요! 곧 시작해요' : nP === 2 ? `둘이 나란히 서 주세요 (${Pose.persons.length}/2)` : '카메라 앞에 서 주세요';
+    if (readyN > 45) start();
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+function start(){ Sound.init(); sched = makeSched(); slots = Array.from({length: nP}, (_, i) => mkSlot(i)); t0 = Sound.t + 3.4; music.start(t0); lastCount = 9; mode = 'play'; showScreen(''); }
+function finish(){
+  mode = 'result'; music.stop();
+  const sc = slots.map(s => s.score);
+  if (nP === 1){ const b = best('mole'); $('winner').textContent = sc[0] > b ? '최고 기록!' : '끝!'; if (sc[0] > b) best('mole', sc[0]); $('rbest').textContent = '최고 점수 ' + Math.max(b, sc[0]) + '점'; }
+  else { $('winner').textContent = sc[0] === sc[1] ? '무승부!' : sc[0] > sc[1] ? '1P 승리!' : '2P 승리!'; $('rbest').textContent = ''; }
+  $('final').textContent = nP === 1 ? sc[0] + '점' : sc.join(' : ');
+  $('stats').innerHTML = slots.map(s => `<div><b>${s.hit}</b><span>${nP === 2 ? (s.i ? '2P ' : '1P ') : ''}잡은 두더지</span></div><div><b>${s.gold}</b><span>황금</span></div><div><b>${s.boom}</b><span>폭탄</span></div>`).join('');
+  showScreen('result'); Sound.great(); bestTxt();
+}
+async function camGo(n){ nP = n; input = 'cam'; if (await startCamera(n, $('status'))){ slots = Array.from({length: n}, (_, i) => mkSlot(i)); readyN = 0; mode = 'ready'; showScreen('ready'); } }
+$('go1').onclick = () => camGo(1);
+$('go2').onclick = () => camGo(2);
+$('mouse').onclick = () => { input = 'mouse'; nP = 1; Sound.init(); start(); };
+$('skip').onclick = () => start();
+$('again').onclick = () => { if (input === 'cam'){ readyN = 0; mode = 'ready'; showScreen('ready'); } else start(); };
+$('home').onclick = () => { mode = 'title'; slots = []; showScreen('title'); };
+$('fs').onclick = toggleFull;
+$('c').addEventListener('pointermove', e => { mouse.x = e.clientX; mouse.y = e.clientY; });
+$('c').addEventListener('pointerdown', e => { mouse.x = e.clientX; mouse.y = e.clientY; mouse.down = 1; });
+addEventListener('keydown', e => { if (e.key === 'Escape' && mode === 'play') finish(); });
+}
+</script>
+</body>
+</html>

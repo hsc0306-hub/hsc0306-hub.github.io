@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>골키퍼</title>
+<meta name="claude:search" content="웹캠으로 손발 동작을 인식하는 골키퍼 모션 게임. 카메라에 비친 내가 골문 앞 골키퍼가 되어 날아오는 축구공을 손과 발로 막는다. 둘이서 번갈아 막는 승부차기 대결 모드도 있는 체감형 축구 게임.">
+<link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@500;700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../motion-kit/kit.css">
+<style>:root{--bg:#2e9e4a;--veil:rgba(46,158,74,.9);--cool:#14213d;--hot:#ffd23f}.screen:not(.clear) p{color:#fff}</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<section id="title" class="screen on">
+  <h1>골키퍼</h1>
+  <p>내가 골문을 지키는 골키퍼! 날아오는 공을 손이나 발로 막으세요.</p>
+  <div class="row"><button class="main" id="go1">혼자 하기 (20골)</button><button class="main" id="go2">승부차기 대결</button></div>
+  <div class="row"><button class="small" id="mouse">마우스로 해보기</button><button class="small" id="fs">전체 화면</button></div>
+  <p class="hint">승부차기: 1P가 5번 막고, 2P가 이어서 5번 막아요. 더 많이 막은 사람이 승리!</p>
+  <div class="status" id="status"></div>
+  <p class="hint" id="best"></p>
+</section>
+<section id="ready" class="screen clear">
+  <h2 id="rmsg">카메라 앞에 서 주세요</h2>
+  <p id="rsub">3걸음 뒤로 가서 머리부터 무릎까지 보이게 서면 시작해요</p>
+  <button class="small" id="skip" style="margin-top:auto;margin-bottom:3vh">그냥 시작</button>
+</section>
+<section id="result" class="screen">
+  <div class="big" id="winner"></div>
+  <h2 id="final"></h2>
+  <p id="rbest"></p>
+  <div class="row"><button class="main" id="again">한 판 더</button><button id="home">처음으로</button></div>
+</section>
+<a class="home" href="/">← 오락실</a>
+<script type="module">
+import {$, makeCanvas, showScreen, toggleFull, best, Pose, Sound, Music, startCamera, FX, SKELETON} from '../motion-kit/kit.js';
+{
+const C = makeCanvas($('c')), g = C.g, fx = new FX();
+const COL = ['#2f6bff', '#ff4f6d'];
+let mode = 'title', input = 'cam', vs = false, turn = 0, shots = [], shotI = 0, saves = [0, 0], goals = [0, 0], perTurn = 20, now = 0, ball = null, nextAt = 0, readyN = 0, sm = null, blockers = [], mouse = {x: -999, y: -999}, banner = null, skel = null;
+function bestTxt(){ $('best').textContent = '혼자 하기 최고 기록 20골 중 ' + best('keeper') + '골 막기'; } bestTxt();
+
+function track(){
+  if (input !== 'cam'){ sm = {x: C.W/2, y: C.H*0.5, w: Math.min(C.W*0.1, C.H*0.11)}; blockers = mouse.x > -900 ? [{x: mouse.x, y: mouse.y, r: sm.w*0.55}] : []; return; }
+  if (!Pose.detect()) return;
+  const p = Pose.main(); skel = p;
+  if (!p){ blockers = []; return; }
+  const cv = Pose.cover(C.W, C.H), c = cv.map({x: p.cx, y: p.cy}), w = p.sw*cv.dh;
+  sm = sm ? {x: sm.x*0.9 + c.x*0.1, y: sm.y*0.9 + c.y*0.1, w: sm.w*0.92 + w*0.08} : {x: c.x, y: c.y, w};
+  blockers = [];
+  for (const h of Pose.hands(p)) if (h.ok){ const q = cv.map(h); blockers.push({x: q.x, y: q.y, r: w*0.55}); }
+  for (const i of [0, 13, 14, 25, 26, 27, 28]) if (p.pts[i].ok){ const q = cv.map(p.pts[i]); blockers.push({x: q.x, y: q.y, r: w*(i === 0 ? 0.5 : 0.35)}); }
+}
+// 골대(몸 기준): 좌우 ±2.7, 위 -2.7, 바닥 +3.4
+const GOAL = {l: -2.7, r: 2.7, t: -2.7, b: 3.4};
+const B = (u, v) => ({x: sm.x + u*sm.w, y: sm.y + v*sm.w});
+function makeShots(n){ return Array.from({length: n}, (_, i) => { const p = i/Math.max(1, n - 1); return {u: (Math.random()*2 - 1)*2.25, v: -2.2 + Math.random()*5.0, d: 1.5 - p*0.55, curve: (Math.random() - 0.5)*2}; }); }
+
+function kick(){
+  const s = shots[shotI]; if (!s) return;
+  ball = {...s, t: now, done: false}; Sound.tone(Sound.t, 90, 'sine', 0.6, 0.15, 40); Sound.noise(Sound.t, 1200, 0.3, 0.1, 'bandpass');
+}
+function update(){
+  if (!ball && now >= nextAt){
+    if (shotI >= shots.length){ if (vs && turn === 0){ turn = 1; shotI = 0; shots = makeShots(perTurn); nextAt = now + 4; banner = {s: '2P 차례! 골문 앞으로', t: now}; Sound.beep(true); return; } return finish(); }
+    kick();
+  }
+  if (!ball || !sm) return;
+  const a = (now - ball.t)/ball.d;
+  const tq = B(ball.u, ball.v), r = sm.w*0.45;
+  if (!ball.done && a > 0.82){
+    const q = ballPos(a);
+    if (blockers.some(b => Math.hypot(b.x - q.x, b.y - q.y) < b.r + r*(0.6 + a*0.4))){ ball.done = 'save'; ball.endT = now; saves[turn]++; Sound.great(); fx.burst(q.x, q.y, ['#fff', '#ffd23f', COL[turn]], 40, 700); banner = {s: ['막았다!', '선방!', '나이스 세이브!'][Math.floor(Math.random()*3)], t: now, c: '#ffd23f'}; }
+  }
+  if (!ball.done && a >= 1.05){ ball.done = 'goal'; ball.endT = now; goals[turn]++; Sound.bad(); Sound.noise(Sound.t + 0.1, 400, 0.25, 0.5, 'lowpass'); banner = {s: '골~!', t: now, c: '#ff4f6d'}; fx.burst(tq.x, tq.y, ['#fff', '#ddd'], 20, 300); }
+  if (ball.done && now - ball.endT > 0.9){ ball = null; shotI++; nextAt = now + 0.9; }
+}
+function ballPos(a){
+  const src = {x: C.W/2, y: Math.max(40, sm.y + GOAL.t*sm.w - sm.w*1.2)}, tq = B(ball.u, ball.v);
+  const e = Math.min(a, 1.15), k = e*e*0.35 + e*0.65;
+  return {x: src.x + (tq.x - src.x)*k + Math.sin(e*Math.PI)*ball.curve*sm.w*1.2, y: src.y + (tq.y - src.y)*k - Math.sin(e*Math.PI)*sm.w*0.8, s: 0.25 + 0.75*Math.min(1, e)};
+}
+function drawBall(x, y, r, rot){
+  g.save(); g.translate(x, y); g.rotate(rot);
+  g.fillStyle = '#fff'; g.strokeStyle = '#14213d'; g.lineWidth = Math.max(2, r*0.08); g.beginPath(); g.arc(0, 0, r, 0, 7); g.fill(); g.stroke();
+  g.fillStyle = '#14213d';
+  const pent = (cx, cy, rr) => { g.beginPath(); for (let i = 0; i < 5; i++){ const a = -Math.PI/2 + i*Math.PI*2/5; g.lineTo(cx + Math.cos(a)*rr, cy + Math.sin(a)*rr); } g.closePath(); g.fill(); };
+  pent(0, 0, r*0.32); for (let i = 0; i < 5; i++){ const a = -Math.PI/2 + i*Math.PI*2/5; g.save(); g.beginPath(); g.arc(0, 0, r, 0, 7); g.clip(); pent(Math.cos(a)*r*0.85, Math.sin(a)*r*0.85, r*0.3); g.restore(); }
+  g.restore();
+}
+function drawGoal(){
+  if (!sm) return;
+  const tl = B(GOAL.l, GOAL.t), br = B(GOAL.r, GOAL.b), d = sm.w*0.5;
+  g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = 1.5;
+  for (let x = tl.x; x <= br.x; x += sm.w*0.4){ g.beginPath(); g.moveTo(x, tl.y); g.lineTo(x + (x - sm.x)*0.05, br.y); g.stroke(); }
+  for (let y = tl.y; y <= br.y; y += sm.w*0.4){ g.beginPath(); g.moveTo(tl.x, y); g.lineTo(br.x, y); g.stroke(); }
+  g.strokeStyle = '#14213d'; g.lineWidth = d*0.55; g.lineJoin = 'round';
+  g.beginPath(); g.moveTo(tl.x, br.y); g.lineTo(tl.x, tl.y); g.lineTo(br.x, tl.y); g.lineTo(br.x, br.y); g.stroke();
+  g.strokeStyle = '#fff'; g.lineWidth = d*0.4; g.stroke();
+}
+function drawKicker(){
+  if (!sm) return;
+  const x = C.W/2, y = Math.max(40, sm.y + GOAL.t*sm.w - sm.w*1.2), s = sm.w*0.35;
+  let run = 0;
+  if (!ball && now < nextAt && nextAt - now < 0.8) run = 1 - (nextAt - now)/0.8;
+  const leg = ball && now - ball.t < 0.2 ? -0.9 : Math.sin(run*20)*0.5;
+  g.save(); g.translate(x, y - (1 - run)*s*0.5); g.lineCap = 'round';
+  g.strokeStyle = '#14213d'; g.lineWidth = s*0.35;
+  g.beginPath(); g.moveTo(0, s*0.6); g.lineTo(-s*0.3, s*1.5); g.moveTo(0, s*0.6); g.lineTo(Math.sin(leg)*s*0.9, s*0.6 + Math.cos(leg)*s*0.9); g.stroke();
+  g.fillStyle = '#ff4f6d'; g.beginPath(); g.roundRect(-s*0.45, -s*0.4, s*0.9, s*1.1, s*0.25); g.fill();
+  g.fillStyle = '#ffd7b5'; g.beginPath(); g.arc(0, -s*0.75, s*0.4, 0, 7); g.fill();
+  g.restore();
+}
+
+let lastT = performance.now();
+function frame(t){
+  const dt = Math.min((t - lastT)/1000, 0.05); lastT = t;
+  track();
+  if (mode === 'play'){ now += dt; update(); }
+  if (input === 'cam' && Pose.video){ Pose.drawVideo(g, C.W, C.H); g.fillStyle = 'rgba(30,110,50,.35)'; g.fillRect(0, 0, C.W, C.H); }
+  else { g.fillStyle = '#2e9e4a'; g.fillRect(0, 0, C.W, C.H); g.fillStyle = 'rgba(255,255,255,.07)'; for (let i = 0; i < 10; i += 2) g.fillRect(0, i*C.H/10, C.W, C.H/10); }
+  drawGoal(); drawKicker();
+  if (skel && input === 'cam'){ const cv = Pose.cover(C.W, C.H); g.strokeStyle = 'rgba(255,255,255,.5)'; g.lineWidth = sm ? sm.w*0.1 : 6; g.lineCap = 'round'; g.beginPath(); for (const [i, j] of SKELETON){ const a = cv.map(skel.pts[i]), b = cv.map(skel.pts[j]); if (a.ok && b.ok){ g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); } } g.stroke(); }
+  // 장갑
+  for (const b of blockers.slice(0, input === 'cam' ? 2 : 1)){ g.fillStyle = mode === 'play' ? COL[turn] : '#ffd23f'; g.strokeStyle = '#fff'; g.lineWidth = 5; g.beginPath(); g.roundRect(b.x - b.r*0.7, b.y - b.r*0.8, b.r*1.4, b.r*1.6, b.r*0.5); g.fill(); g.stroke(); g.fillStyle = '#fff'; g.fillRect(b.x - b.r*0.7, b.y + b.r*0.35, b.r*1.4, b.r*0.18); }
+  if (ball && sm){ const a = (now - ball.t)/ball.d; if (!(ball.done === 'save' && now - ball.endT > 0.1)){ const q = ballPos(a); drawBall(q.x, q.y, sm.w*0.45*q.s, now*12); } else { const q = ballPos(1), k = (now - ball.endT); drawBall(q.x + (q.x - C.W/2)*k*2, q.y - k*400 + k*k*900, sm.w*0.45, now*20); } }
+  fx.draw(g, dt, 'Jua');
+  if (mode === 'play'){
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    const pills = vs ? [0, 1] : [0];
+    pills.forEach(i => { const x = vs ? (i ? C.W - 120 : 120) : 120; g.fillStyle = vs ? COL[i] : '#14213d'; g.globalAlpha = !vs || i === turn ? 1 : 0.5; g.beginPath(); g.roundRect(x - 100, 16, 200, 80, 18); g.fill(); g.fillStyle = '#fff'; g.font = '22px Jua'; g.fillText(vs ? (i ? '2P' : '1P') + ' 막은 공' : '막은 공', x, 36); g.font = '42px Jua'; g.fillText(saves[i], x, 72); g.globalAlpha = 1; });
+    g.fillStyle = '#14213d'; g.beginPath(); g.roundRect(C.W/2 - 90, C.H - 70, 180, 54, 16); g.fill(); g.fillStyle = '#fff'; g.font = '30px Jua'; g.fillText(`${Math.min(shotI + 1, perTurn)} / ${perTurn}번째 슛`, C.W/2, C.H - 43);
+    if (banner && now - banner.t < 1.4){ const a = now - banner.t; g.font = `${Math.round(C.H*0.12)}px Jua`; g.lineWidth = 10; g.strokeStyle = '#14213d'; g.fillStyle = banner.c || '#fff'; g.strokeText(banner.s, C.W/2, C.H*0.5 - a*30); g.fillText(banner.s, C.W/2, C.H*0.5 - a*30); }
+    if (input === 'cam' && !skel){ g.font = '30px Jua'; g.fillStyle = '#ffd23f'; g.lineWidth = 6; g.strokeText('몸이 안 보여요! 한 걸음 뒤로', C.W/2, C.H*0.8); g.fillText('몸이 안 보여요! 한 걸음 뒤로', C.W/2, C.H*0.8); }
+  }
+  if (mode === 'ready'){ const ok = !!skel; readyN = ok ? readyN + 1 : 0; $('rmsg').textContent = ok ? '좋아요! 곧 시작해요' : '카메라 앞에 서 주세요'; if (readyN > 45) start(); }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+function start(){ Sound.init(); perTurn = vs ? 5 : 20; turn = 0; shotI = 0; saves = [0, 0]; goals = [0, 0]; shots = makeShots(perTurn); ball = null; now = 0; nextAt = 2.5; banner = {s: vs ? '1P 차례!' : '준비!', t: 0.2}; mode = 'play'; showScreen(''); Sound.beep(true); }
+function finish(){
+  mode = 'result';
+  if (!vs){ const b = best('keeper'); if (saves[0] > b) best('keeper', saves[0]); $('winner').textContent = saves[0] >= 18 ? '거미손!' : saves[0] > b ? '최고 기록!' : saves[0] >= 12 ? '잘 막았어요!' : '끝!'; $('final').textContent = `20골 중 ${saves[0]}골 막음`; $('rbest').textContent = '최고 기록 ' + Math.max(b, saves[0]) + '골'; }
+  else { $('winner').textContent = saves[0] === saves[1] ? '무승부!' : saves[0] > saves[1] ? '1P 승리!' : '2P 승리!'; $('final').textContent = `막은 공 ${saves[0]} : ${saves[1]}`; $('rbest').textContent = '각자 5번씩 막았어요'; }
+  showScreen('result'); Sound.great(); bestTxt();
+}
+async function camGo(v){ vs = v; input = 'cam'; if (await startCamera(1, $('status'))){ readyN = 0; mode = 'ready'; showScreen('ready'); } }
+$('go1').onclick = () => camGo(false);
+$('go2').onclick = () => camGo(true);
+$('mouse').onclick = () => { input = 'mouse'; vs = false; start(); };
+$('skip').onclick = start;
+$('again').onclick = () => { if (input === 'cam'){ readyN = 0; mode = 'ready'; showScreen('ready'); } else start(); };
+$('home').onclick = () => { mode = 'title'; showScreen('title'); };
+$('fs').onclick = toggleFull;
+$('c').addEventListener('pointermove', e => { mouse.x = e.clientX; mouse.y = e.clientY; });
+addEventListener('keydown', e => { if (e.key === 'Escape' && mode === 'play') finish(); });
+}
+</script>
+</body>
+</html>

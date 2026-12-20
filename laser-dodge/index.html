@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>레이저 피하기</title>
+<meta name="claude:search" content="웹캠으로 몸 위치를 인식하는 레이저 피하기 모션 게임. 카메라에 비친 내 모습 위로 레이저가 날아오면 고개를 숙이고, 점프하고, 옆으로 비켜서 피한다. 목숨 세 개로 오래 버티기, 운동량 많은 체감형 서바이벌 게임.">
+<link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@500;700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../motion-kit/kit.css">
+<style>:root{--bg:#0f2a2e;--ink:#0f2a2e;--veil:rgba(15,42,46,.9);--cool:#ff2d55;--hot:#00e0c6;--acc:#00e0c6}.screen:not(.clear) p{color:#d8f5f1}</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<section id="title" class="screen on">
+  <h1>레이저 피하기</h1>
+  <p>레이저가 날아와요! 머리 높이 레이저는 숙이고, 발밑 레이저는 점프, 레이저 벽은 빈틈으로 비켜서세요. 목숨은 3개.</p>
+  <button class="main" id="go">카메라로 시작</button>
+  <div class="row"><button class="small" id="keys">키보드로 해보기</button><button class="small" id="fs">전체 화면</button></div>
+  <p class="hint">키보드: ← → 이동 · ↓ 숙이기 · 스페이스 점프</p>
+  <div class="status" id="status"></div>
+  <p class="hint" id="best"></p>
+</section>
+<section id="ready" class="screen clear">
+  <h2 id="rmsg">카메라 앞에 서 주세요</h2>
+  <p>3걸음 뒤로 가서 머리부터 무릎까지 보이게, 화면 가운데에 서 주세요</p>
+  <button class="small" id="skip" style="margin-top:auto;margin-bottom:3vh">그냥 시작</button>
+</section>
+<section id="result" class="screen">
+  <div class="big" id="winner"></div>
+  <h2 id="final"></h2>
+  <p id="rbest"></p>
+  <div class="row"><button class="main" id="again">한 판 더</button><button id="home">처음으로</button></div>
+</section>
+<a class="home" href="/">← 오락실</a>
+<script type="module">
+import {$, makeCanvas, showScreen, toggleFull, best, Pose, Sound, Music, startCamera, FX, SKELETON} from '../motion-kit/kit.js';
+{
+const C = makeCanvas($('c')), g = C.g, fx = new FX(), music = new Music(136, -2);
+let mode = 'title', input = 'cam', lasers = [], lives = 3, dodged = 0, now = 0, nextAt = 0, inv = 0, readyN = 0, survive = 0;
+let body = null;                     // {x, w, pts:[screen], nose, headBase, hipBase, rise, duck}
+const trk = {headBase: 0, hipBase: 0, hipY: 0, odd: 0};
+const keys = {}; const kb = {x: 0.5, y: 0, vy: 0, duck: 0};
+
+function bestTxt(){ $('best').textContent = '최고 기록 ' + best('laser') + '개 피하기'; } bestTxt();
+
+// ---------- 몸 상태 ----------
+function readBody(dt){
+  if (input === 'keys'){
+    if (keys.ArrowLeft) kb.x -= dt*0.6; if (keys.ArrowRight) kb.x += dt*0.6; kb.x = Math.max(0.08, Math.min(0.92, kb.x));
+    kb.duck += ((keys.ArrowDown ? 1 : 0) - kb.duck)*Math.min(1, dt*14);
+    kb.vy += 2600*dt; kb.y = Math.min(0, kb.y + kb.vy*dt); if (kb.y === 0) kb.vy = 0;
+    const w = C.H*0.11, x = kb.x*C.W, base = C.H*0.38, sy = base + kb.duck*w*1.4 + kb.y, hy = base + w*2.2 + kb.y;
+    const pts = [[0, sy - w*0.9],[-0.5, sy],[0.5, sy],[-0.9, sy + w*0.8],[0.9, sy + w*0.8],[-0.9, sy + w*1.6],[0.9, sy + w*1.6],[-0.35, hy],[0.35, hy]].map(([u, y]) => ({x: x + u*w, y, ok: true}));
+    body = {x, w, pts, nose: pts[0], headBase: base - w*0.9, hipBase: base + w*2.2, rise: -kb.y/w, kbd: true, lw: w};
+    return;
+  }
+  if (!Pose.detect() && body) return;
+  const p = Pose.main(); if (!p){ body = null; return; }
+  const cv = Pose.cover(C.W, C.H), M = i => cv.map(p.pts[i]), w = p.sw*cv.dh;
+  const nose = M(0), hip = p.pts[23].ok && p.pts[24].ok ? (M(23).y + M(24).y)/2 : null;
+  if (!trk.headBase){ trk.headBase = nose.y; trk.hipBase = hip || nose.y + w*2.6; trk.hipY = trk.hipBase; }
+  // 서 있는 높이 기억: 크게 다르지 않을 때만 천천히 맞춤(숙이거나 점프할 땐 그대로)
+  if (Math.abs(nose.y - trk.headBase) < w*0.3) trk.headBase += (nose.y - trk.headBase)*0.05; else if (++trk.odd > 150){ trk.headBase = nose.y; trk.odd = 0; }
+  if (Math.abs(nose.y - trk.headBase) < w*0.3) trk.odd = 0;
+  let rise = 0;
+  if (hip){ trk.hipY = trk.hipY*0.4 + hip*0.6; rise = (trk.hipBase - trk.hipY)/w; if (rise > -0.1 && rise < 0.1) trk.hipBase += (trk.hipY - trk.hipBase)*0.04; if (rise < -0.1) trk.hipBase += (trk.hipY - trk.hipBase)*0.02; }
+  body = {x: M(11).x/2 + M(12).x/2, w, pts: [0,11,12,13,14,15,16,23,24].map(M).filter(q => q.ok), nose, headBase: trk.headBase, hipBase: trk.hipBase, rise, skel: p, lw: w};
+}
+
+// ---------- 레이저 ----------
+function spawn(){
+  const p = Math.min(1, survive/90), warn = 1.6 - p*0.7, r = Math.random(), w = body ? body.lw : C.H*0.1;
+  const k = r < 0.36 ? 'gap' : r < 0.68 ? 'duck' : 'jump';
+  const L = {k, t: now, warn, dir: Math.random() < 0.5 ? 1 : -1, done: false, hit: false};
+  if (k === 'gap'){
+    const bx = body ? body.x : C.W/2, side = bx < C.W*0.35 ? 1 : bx > C.W*0.65 ? -1 : (Math.random() < 0.5 ? 1 : -1);
+    L.gw = Math.max(w*3.4, C.W*0.16); L.gx = Math.max(L.gw/2 + 10, Math.min(C.W - L.gw/2 - 10, bx + side*C.W*(0.2 + Math.random()*0.12)));
+    L.dur = 0.55;
+  } else {
+    L.sweep = 0.75 - p*0.25;  // 화면을 가로지르는 시간
+    L.y = k === 'duck' ? (body ? body.headBase : C.H*0.3) : Math.min(C.H - 30, (body ? body.hipBase + body.lw*1.5 : C.H*0.8));
+    L.th = w*0.55;
+  }
+  lasers.push(L);
+  Sound.tone(Sound.t, 1200, 'square', 0.06, 0.08); Sound.tone(Sound.t + 0.12, 1200, 'square', 0.06, 0.08);
+}
+function laserX(L){ const s = (now - L.t - L.warn)/L.sweep; return L.dir > 0 ? -60 + s*(C.W + 120) : C.W + 60 - s*(C.W + 120); }
+function update(dt){
+  survive += dt;
+  if (now >= nextAt){ spawn(); const p = Math.min(1, survive/90); nextAt = now + (2.5 - p*1.3)*(0.85 + Math.random()*0.3); if (Math.random() < p*0.35) nextAt -= 0.6; }
+  inv -= dt;
+  for (const L of lasers){
+    const age = now - L.t - L.warn; if (age < 0 || L.done) continue;
+    if (age < 0.05 && !L.fired){ L.fired = true; Sound.whoosh(); }
+    let hit = false;
+    if (body && !L.hit){
+      if (L.k === 'gap'){ hit = body.pts.some(q => Math.abs(q.x - L.gx) > L.gw/2); }
+      else {
+        const x = laserX(L);
+        if (Math.abs(x - body.x) < body.lw*0.5){
+          if (L.k === 'duck') hit = body.nose.y < L.y + L.th*0.5 + body.lw*0.15;
+          else hit = body.rise < 0.17;
+        }
+      }
+    }
+    if (hit && inv <= 0){ L.hit = true; lives--; inv = 1.2; Sound.bad(); fx.burst(body.nose.x, body.nose.y + body.lw, ['#ff2d55', '#fff', '#ffb000'], 40, 700); fx.text(body.nose.x, body.nose.y - body.lw, '찌릿!', '#ff2d55', 64); if (lives <= 0) return finish(); }
+    const end = L.k === 'gap' ? age > L.dur : age > L.sweep;
+    if (end){ L.done = true; if (!L.hit){ dodged++; Sound.good(); fx.text(C.W/2, C.H*0.2, '피했다! +1', '#00e0c6', 46); } }
+  }
+  lasers = lasers.filter(L => !L.done || now - L.t - L.warn < (L.k === 'gap' ? L.dur : L.sweep) + 0.3);
+}
+
+// ---------- 그리기 ----------
+function beam(x1, y1, x2, y2, th, a){
+  g.save(); g.globalCompositeOperation = 'lighter'; g.lineCap = 'round';
+  g.strokeStyle = `rgba(255,45,85,${0.35*a})`; g.lineWidth = th*2.2; g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke();
+  g.strokeStyle = `rgba(255,45,85,${0.9*a})`; g.lineWidth = th; g.stroke();
+  g.strokeStyle = `rgba(255,230,235,${a})`; g.lineWidth = th*0.3; g.stroke(); g.restore();
+}
+function drawLasers(){
+  for (const L of lasers){
+    const age = now - L.t - L.warn, blink = 0.35 + 0.35*Math.abs(Math.sin(now*14));
+    if (L.k === 'gap'){
+      if (age < 0){ g.fillStyle = `rgba(255,45,85,${blink*0.35})`; g.fillRect(0, 0, L.gx - L.gw/2, C.H); g.fillRect(L.gx + L.gw/2, 0, C.W, C.H); g.strokeStyle = '#00e0c6'; g.lineWidth = 6; g.setLineDash([18, 12]); g.strokeRect(L.gx - L.gw/2, 8, L.gw, C.H - 16); g.setLineDash([]); arrowLabel(L.gx, C.H*0.12, '이쪽으로!'); }
+      else if (age < L.dur){ const a = 1 - Math.max(0, age - L.dur + 0.15)/0.15; for (let x = 20; x < C.W; x += 46) if (Math.abs(x - L.gx) > L.gw/2) beam(x, 0, x, C.H, 12, a); }
+    } else {
+      if (age < 0){ g.fillStyle = `rgba(255,45,85,${blink*0.4})`; g.fillRect(0, L.y - L.th/2, C.W, L.th); const sx = L.dir > 0 ? 40 : C.W - 40; arrowLabel(L.dir > 0 ? 150 : C.W - 150, L.y + (L.k === 'duck' ? L.th*1.6 : -L.th*1.6), L.k === 'duck' ? '숙여!' : '점프!'); g.fillStyle = '#ff2d55'; g.beginPath(); g.arc(sx, L.y, 16, 0, 7); g.fill(); }
+      else if (age < L.sweep){ const x = laserX(L); beam(x - L.dir*C.W*0.35, L.y, x, L.y, L.th, 1); g.fillStyle = '#fff'; g.beginPath(); g.arc(x, L.y, L.th*0.6, 0, 7); g.fill(); }
+    }
+  }
+}
+function arrowLabel(x, y, s){ g.font = '40px Jua'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 8; g.strokeStyle = '#0f2a2e'; g.fillStyle = '#00e0c6'; g.strokeText(s, x, y); g.fillText(s, x, y); }
+function drawBody(){
+  if (!body) return;
+  const a = inv > 0 && Math.sin(now*30) > 0 ? 0.3 : 1;
+  g.save(); g.globalAlpha = a; g.lineCap = 'round';
+  if (body.skel){
+    const cv = Pose.cover(C.W, C.H), M = i => cv.map(body.skel.pts[i]);
+    g.strokeStyle = '#00e0c6'; g.lineWidth = body.lw*0.14;
+    g.beginPath(); for (const [i, j] of SKELETON){ const p = M(i), q = M(j); if (!p.ok || !q.ok) continue; g.moveTo(p.x, p.y); g.lineTo(q.x, q.y); } g.stroke();
+    g.fillStyle = '#00e0c6'; g.beginPath(); g.arc(body.nose.x, body.nose.y, body.lw*0.28, 0, 7); g.fill();
+  } else {
+    const [h, ls, rs, le, re, lw, rw, lh, rh] = body.pts, w = body.lw;
+    g.strokeStyle = '#00e0c6'; g.lineWidth = w*0.32;
+    g.beginPath(); g.moveTo(lw.x, lw.y); g.lineTo(le.x, le.y); g.lineTo(ls.x, ls.y); g.lineTo(rs.x, rs.y); g.lineTo(re.x, re.y); g.lineTo(rw.x, rw.y);
+    g.moveTo((ls.x + rs.x)/2, ls.y); g.lineTo(body.x, lh.y); g.moveTo(lh.x, lh.y); g.lineTo(lh.x - w*0.1, lh.y + w*1.3); g.moveTo(rh.x, rh.y); g.lineTo(rh.x + w*0.1, rh.y + w*1.3); g.stroke();
+    g.fillStyle = '#00e0c6'; g.beginPath(); g.arc(h.x, h.y, w*0.45, 0, 7); g.fill();
+  }
+  g.restore();
+}
+
+let lastT = performance.now(), lastCount = 9, t0 = 0;
+function frame(t){
+  const dt = Math.min((t - lastT)/1000, 0.05); lastT = t;
+  readBody(dt);
+  if (input === 'cam' && Pose.video){ Pose.drawVideo(g, C.W, C.H); g.fillStyle = 'rgba(5,25,30,.55)'; g.fillRect(0, 0, C.W, C.H); }
+  else { g.fillStyle = '#0f2a2e'; g.fillRect(0, 0, C.W, C.H); g.strokeStyle = 'rgba(0,224,198,.12)'; g.lineWidth = 1; for (let x = 0; x < C.W; x += 60){ g.beginPath(); g.moveTo(x, 0); g.lineTo(x, C.H); g.stroke(); } for (let y = 0; y < C.H; y += 60){ g.beginPath(); g.moveTo(0, y); g.lineTo(C.W, y); g.stroke(); } }
+  if (mode === 'play'){
+    now = Sound.t - t0; music.update();
+    if (now < 0){ const c = Math.ceil(-now); if (c !== lastCount){ lastCount = c; Sound.beep(false); } }
+    else { if (lastCount){ lastCount = 0; Sound.beep(true); nextAt = 0.5; } update(dt); }
+  }
+  drawLasers(); drawBody(); fx.draw(g, dt, 'Jua', '#0f2a2e');
+  if (mode === 'play'){
+    g.textAlign = 'left'; g.textBaseline = 'middle'; g.font = '44px Jua';
+    for (let i = 0; i < 3; i++){ g.fillStyle = i < lives ? '#ff2d55' : 'rgba(255,255,255,.2)'; heart(30 + i*56, 46, 22); }
+    g.textAlign = 'right'; g.fillStyle = '#fff'; g.lineWidth = 6; g.strokeStyle = '#0f2a2e'; const s = `피한 레이저 ${dodged}`; g.strokeText(s, C.W - 24, 46); g.fillText(s, C.W - 24, 46);
+    if (now < 0.8){ const s = now < 0 ? String(Math.ceil(-now)) : '시작!'; g.textAlign = 'center'; g.font = `${Math.round(C.H*0.2)}px Jua`; g.lineWidth = 10; g.fillStyle = '#00e0c6'; g.strokeText(s, C.W/2, C.H*0.45); g.fillText(s, C.W/2, C.H*0.45); }
+    if (!body){ g.textAlign = 'center'; g.font = '32px Jua'; g.fillStyle = '#ffd23f'; g.strokeText('몸이 안 보여요! 한 걸음 뒤로', C.W/2, C.H*0.88); g.fillText('몸이 안 보여요! 한 걸음 뒤로', C.W/2, C.H*0.88); }
+  }
+  if (mode === 'ready'){ const ok = !!body; readyN = ok ? readyN + 1 : 0; $('rmsg').textContent = ok ? '좋아요! 그대로 서 있어요' : '카메라 앞에 서 주세요'; if (readyN > 50) start(); }
+  requestAnimationFrame(frame);
+}
+function heart(x, y, r){ g.beginPath(); g.moveTo(x, y + r*0.9); g.bezierCurveTo(x - r*1.6, y - r*0.2, x - r*0.6, y - r*1.3, x, y - r*0.4); g.bezierCurveTo(x + r*0.6, y - r*1.3, x + r*1.6, y - r*0.2, x, y + r*0.9); g.fill(); }
+requestAnimationFrame(frame);
+
+function start(){ Sound.init(); lasers = []; lives = 3; dodged = 0; survive = 0; inv = 0; trk.headBase = 0; t0 = Sound.t + 3.4; music.start(t0); lastCount = 9; nextAt = 1e9; mode = 'play'; showScreen(''); }
+function finish(){
+  mode = 'result'; music.stop();
+  const b = best('laser'); if (dodged > b) best('laser', dodged);
+  $('winner').textContent = dodged > b ? '최고 기록!' : '끝!';
+  $('final').textContent = `레이저 ${dodged}개 피함 · ${Math.floor(survive)}초 버팀`;
+  $('rbest').textContent = '최고 기록 ' + Math.max(b, dodged) + '개';
+  showScreen('result'); bestTxt();
+}
+$('go').onclick = async () => { input = 'cam'; if (await startCamera(1, $('status'))){ readyN = 0; mode = 'ready'; showScreen('ready'); } };
+$('keys').onclick = () => { input = 'keys'; kb.x = 0.5; start(); };
+$('skip').onclick = start;
+$('again').onclick = () => { if (input === 'cam'){ readyN = 0; mode = 'ready'; showScreen('ready'); } else start(); };
+$('home').onclick = () => { mode = 'title'; music.stop(); showScreen('title'); };
+$('fs').onclick = toggleFull;
+addEventListener('keydown', e => { keys[e.key] = true; if ((e.key === ' ' || e.key === 'ArrowUp') && input === 'keys' && kb.y === 0){ kb.vy = -1100; e.preventDefault(); } if (e.key === 'Escape' && mode === 'play') finish(); });
+addEventListener('keyup', e => { keys[e.key] = false; });
+}
+</script>
+</body>
+</html>

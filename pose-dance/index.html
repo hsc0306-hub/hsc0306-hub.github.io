@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>포즈 따라하기</title>
+<meta name="claude:search" content="웹캠으로 팔 동작을 인식하는 춤 따라하기 모션 게임. 화면 속 댄서 캐릭터의 포즈를 음악 박자에 맞춰 거울처럼 따라 하면 퍼펙트, 굿, 미스로 점수를 매긴다. 저스트 댄스 같은 체감형 댄스 게임.">
+<link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@500;700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../motion-kit/kit.css">
+<style>:root{--bg:#ffe14d;--veil:rgba(255,225,77,.9);--cool:#ff3d8b;--hot:#14213d;--acc:#ff3d8b}button.main{color:#fff}</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<section id="title" class="screen on">
+  <h1>포즈 따라하기</h1>
+  <p>댄서 '뽀짝이'가 추는 동작을 거울처럼 따라 하세요. 아래 카드가 동그라미에 닿는 박자에 자세를 맞추면 점수!</p>
+  <div class="row" id="diffs"><button data-d="0">쉬움</button><button data-d="1" class="sel">보통</button><button data-d="2">어려움</button></div>
+  <button class="main" id="go">시작</button>
+  <div class="row"><button class="small" id="fs">전체 화면</button></div>
+  <div class="status" id="status"></div>
+  <p class="hint" id="best"></p>
+</section>
+<section id="ready" class="screen clear">
+  <h2 id="rmsg">카메라 앞에 서 주세요</h2>
+  <p>2~3걸음 뒤로 가서 머리부터 허리, 양팔이 다 보이게 서면 시작해요</p>
+  <button class="small" id="skip" style="margin-top:auto;margin-bottom:3vh">그냥 시작</button>
+</section>
+<section id="result" class="screen">
+  <div class="big" id="winner"></div>
+  <h2 id="final"></h2>
+  <div class="stats" id="stats"></div>
+  <p id="rbest"></p>
+  <div class="row"><button class="main" id="again">한 곡 더</button><button id="home">처음으로</button></div>
+</section>
+<a class="home" href="/">← 오락실</a>
+<script type="module">
+import {$, makeCanvas, showScreen, toggleFull, best, Pose, Sound, Music, startCamera, FX} from '../motion-kit/kit.js';
+{
+const C = makeCanvas($('c')), g = C.g, fx = new FX();
+const DEMO = location.search.includes('demo');
+// 화면 왼쪽 팔(위팔, 아래팔), 오른쪽 팔(위팔, 아래팔) 각도. 0=오른쪽, 90=아래, -90=위
+const MOVES = [
+  {n:'만세', a:[-125,-125,-55,-55]}, {n:'T자', a:[180,180,0,0]}, {n:'근육맨', a:[180,-90,0,-90]},
+  {n:'디스코', a:[-135,-135,45,45]}, {n:'반대 디스코', a:[135,135,-45,-45]}, {n:'하트', a:[-120,-30,-60,-150]},
+  {n:'허리 손', a:[150,45,30,135]}, {n:'왼손 위', a:[-95,-95,60,100]}, {n:'오른손 위', a:[120,80,-85,-85]},
+  {n:'로봇', a:[180,90,0,90]}, {n:'비행기', a:[160,160,-20,-20]}, {n:'브이', a:[-110,-110,-70,-70]},
+  {n:'박수 위', a:[-115,-60,-65,-120]}, {n:'가리키기', a:[180,180,70,110]},
+];
+const DIFF = [{bpm:100, every:4, tol:42}, {bpm:112, every:2, tol:35}, {bpm:124, every:2, tol:28}];
+const REST = [100,85,80,95];
+let diff = 1, mode = 'title', music, chart = [], t0 = 0, now = 0, score = 0, combo = 0, maxCombo = 0, cnt = {p:0, g:0, m:0}, angles = null, match = [], readyN = 0, flash = null;
+function bestTxt(){ $('best').textContent = '최고 점수 ' + ['쉬움','보통','어려움'].map((d,i) => d + ' ' + best('dance' + i)).join(' · '); } bestTxt();
+
+const rad = d => d*Math.PI/180;
+const adiff = (a, b) => { let d = Math.abs(a - b) % 360; return d > 180 ? 360 - d : d; };
+const lerpA = (a, b, t) => { let d = ((b - a + 540) % 360) - 180; return a + d*t; };
+function measure(p){
+  const P = i => ({x: p.pts[i].x*Pose.ar, y: p.pts[i].y, ok: p.pts[i].ok});
+  const ang = (a, b) => Math.atan2(b.y - a.y, b.x - a.x)*180/Math.PI;
+  const A = [P(12), P(14), P(16)], B = [P(11), P(13), P(15)], [l, r] = A[0].x < B[0].x ? [A, B] : [B, A];
+  return [[l,0,1],[l,1,2],[r,0,1],[r,1,2]].map(([s,i,j]) => s[j].ok ? ang(s[i], s[j]) : null);
+}
+function makeChart(){
+  const D = DIFF[diff], spb = 60/D.bpm, c = []; let last = -1;
+  for (let b = 8; b < 8 + 64; b += D.every){ let k; do { k = Math.floor(Math.random()*MOVES.length); } while (k === last); last = k; c.push({t: b*spb, m: MOVES[k], best: 0, done: false}); }
+  return c;
+}
+// 현재 댄서 자세: 다음 동작으로 미리 움직이고 박자에 멈춤
+function coachAngles(){
+  let prev = null, next = null;
+  for (const e of chart){ if (e.t <= now) prev = e; else { next = e; break; } }
+  const pa = prev ? prev.m.a : REST, na = next ? next.m.a : REST;
+  if (!next) return pa;
+  const pt = prev ? prev.t : next.t - 2, span = next.t - pt, k = Math.max(0, Math.min(1, (now - pt - span*0.35)/(span*0.5)));
+  const e = k*k*(3 - 2*k);
+  return pa.map((v, i) => lerpA(v, na[i], e));
+}
+function drawFigure(x, y, w, a, col, bounce, face = true){
+  const L = [x - w*0.5, y], R = [x + w*0.5, y], seg = (p, ang, len) => [p[0] + Math.cos(rad(ang))*len*w, p[1] + Math.sin(rad(ang))*len*w];
+  const le = seg(L, a[0], 0.95), lw = seg(le, a[1], 0.85), re = seg(R, a[2], 0.95), rw = seg(re, a[3], 0.85);
+  g.lineCap = 'round'; g.lineJoin = 'round'; g.strokeStyle = '#14213d';
+  // 다리
+  g.lineWidth = w*0.34; g.beginPath(); g.moveTo(x - w*0.3, y + w*1.6); g.lineTo(x - w*0.45 - bounce*w*0.15, y + w*2.6 + bounce*w*0.05); g.moveTo(x + w*0.3, y + w*1.6); g.lineTo(x + w*0.45 + bounce*w*0.15, y + w*2.6 + bounce*w*0.05); g.stroke();
+  g.strokeStyle = col; g.lineWidth = w*0.22; g.stroke();
+  // 몸통
+  g.fillStyle = col; g.strokeStyle = '#14213d'; g.lineWidth = w*0.08; g.beginPath(); g.roundRect(x - w*0.62, y - w*0.15, w*1.24, w*1.85, w*0.4); g.fill(); g.stroke();
+  // 팔
+  for (const [s, e, h] of [[L, le, lw], [R, re, rw]]){ g.strokeStyle = '#14213d'; g.lineWidth = w*0.32; g.beginPath(); g.moveTo(...s); g.lineTo(...e); g.lineTo(...h); g.stroke(); g.strokeStyle = col; g.lineWidth = w*0.2; g.stroke(); g.fillStyle = '#ffd7b5'; g.strokeStyle = '#14213d'; g.lineWidth = w*0.06; g.beginPath(); g.arc(h[0], h[1], w*0.17, 0, 7); g.fill(); g.stroke(); }
+  // 머리
+  g.fillStyle = '#ffd7b5'; g.beginPath(); g.arc(x, y - w*0.7, w*0.55, 0, 7); g.fill(); g.stroke();
+  g.fillStyle = '#14213d'; g.beginPath(); g.arc(x, y - w*1.0, w*0.56, Math.PI*1.05, Math.PI*1.95); g.fill();
+  if (face){ g.beginPath(); g.arc(x - w*0.2, y - w*0.68, w*0.07, 0, 7); g.arc(x + w*0.2, y - w*0.68, w*0.07, 0, 7); g.fill(); g.lineWidth = w*0.06; g.beginPath(); g.arc(x, y - w*0.55, w*0.18, 0.2, Math.PI - 0.2); g.stroke(); g.fillStyle = 'rgba(255,61,139,.45)'; g.beginPath(); g.arc(x - w*0.36, y - w*0.52, w*0.09, 0, 7); g.arc(x + w*0.36, y - w*0.52, w*0.09, 0, 7); g.fill(); }
+}
+function judge(e){
+  e.done = true;
+  const k = e.best >= 4 ? 'p' : e.best === 3 ? 'g' : 'm'; cnt[k]++;
+  if (k === 'm'){ combo = 0; Sound.bad(); }
+  else { combo++; maxCombo = Math.max(maxCombo, combo); const v = (k === 'p' ? 100 : 50)*(1 + Math.min(combo, 20)*0.05); score += Math.round(v); k === 'p' ? Sound.great() : Sound.good(); fx.burst(C.W*0.25, C.H*0.45, ['#ff3d8b', '#ffd23f', '#fff', '#2f6bff'], k === 'p' ? 40 : 20, 600); }
+  flash = {k, t: now};
+}
+
+let lastT = performance.now();
+function frame(t){
+  const dt = Math.min((t - lastT)/1000, 0.05); lastT = t;
+  if (Pose.detect()){ const p = Pose.main(); angles = p ? measure(p) : null; }
+  if (Pose.video){ Pose.drawVideo(g, C.W, C.H); g.fillStyle = 'rgba(255,225,77,.35)'; g.fillRect(0, 0, C.W, C.H); }
+  else { g.fillStyle = '#ffe14d'; g.fillRect(0, 0, C.W, C.H); }
+  // 무대 바닥 줄무늬
+  g.fillStyle = 'rgba(255,61,139,.18)'; for (let i = 0; i < 12; i++) if (i % 2) g.fillRect(i*C.W/12, C.H*0.8, C.W/12, C.H*0.2);
+  const ca = mode === 'play' ? coachAngles() : REST;
+  const D = DIFF[diff];
+  if (mode === 'play'){
+    now = Sound.t - t0; music.update();
+    const next = chart.find(e => !e.done);
+    if (DEMO && next) angles = next.m.a.map(v => v + (Math.random() - 0.5)*30);
+    if (next){
+      match = next.m.a.map((v, i) => angles && angles[i] != null && adiff(angles[i], v) < D.tol);
+      if (Math.abs(now - next.t) < 0.3) next.best = Math.max(next.best, match.filter(Boolean).length);
+      if (now > next.t + 0.3) judge(next);
+    }
+    if (!chart.some(e => !e.done) && now > chart[chart.length - 1].t + 1.5) finish();
+  }
+  // 댄서
+  const beat = mode === 'play' ? Math.max(0, now)/music.beat : t/600, bounce = Math.abs(Math.sin(beat*Math.PI));
+  const cw = Math.min(C.W*0.07, C.H*0.1), cx = C.W*0.25, cy = C.H*0.33 + bounce*cw*0.15;
+  g.fillStyle = 'rgba(255,255,255,.55)'; g.beginPath(); g.ellipse(cx, C.H*0.33 + cw*2.75, cw*1.6, cw*0.3, 0, 0, 7); g.fill();
+  drawFigure(cx, cy, cw, ca, '#ff3d8b', bounce);
+  g.font = `${Math.round(cw*0.5)}px Jua`; g.textAlign = 'center'; g.fillStyle = '#14213d'; g.fillText('뽀짝이', cx, C.H*0.33 + cw*3.3);
+  // 내 자세(오른쪽)
+  if (angles && mode === 'play'){
+    const mx = C.W*0.75, my = C.H*0.33, mw = cw*0.85;
+    drawFigure(mx, my, mw, angles.map((v, i) => v ?? REST[i]), '#2f6bff', 0, true);
+    const segs = [[0,1],[2,3]];
+    g.font = '26px Jua'; g.fillStyle = '#14213d'; g.fillText('나', mx, my + mw*3.2);
+    g.fillStyle = match.filter(Boolean).length === 4 ? '#1a9e55' : '#14213d'; g.fillText(`맞춤 ${match.filter(Boolean).length}/4`, mx, my + mw*3.75);
+  }
+  // 동작 카드 줄
+  if (mode === 'play'){
+    const ty = C.H*0.86, tx = Math.max(C.W*0.14, 150), R = Math.min(C.H*0.085, 60), pxs = C.W*0.33;
+    g.strokeStyle = '#14213d'; g.lineWidth = 6; g.fillStyle = 'rgba(255,255,255,.7)'; g.beginPath(); g.arc(tx, ty, R*1.1, 0, 7); g.fill(); g.stroke();
+    for (const e of chart){
+      if (e.done && now - e.t > 0.3) continue;
+      const x = tx + (e.t - now)*pxs; if (x > C.W + R) break;
+      g.fillStyle = Math.abs(e.t - now) < 0.3 ? '#ff3d8b' : '#fff'; g.strokeStyle = '#14213d'; g.lineWidth = 4;
+      g.beginPath(); g.roundRect(x - R*0.9, ty - R*0.9, R*1.8, R*1.8, R*0.3); g.fill(); g.stroke();
+      g.save(); drawFigure(x, ty - R*0.35, R*0.22, e.m.a, '#14213d', 0, false); g.restore();
+    }
+    // 점수
+    g.textAlign = 'left'; g.font = '40px Jua'; g.fillStyle = '#fff'; g.strokeStyle = '#14213d'; g.lineWidth = 7;
+    g.strokeText(score + '점', 20, 44); g.fillText(score + '점', 20, 44);
+    if (combo > 2){ g.textAlign = 'right'; g.fillStyle = '#ff3d8b'; g.strokeText(combo + ' 콤보', C.W - 20, 44); g.fillText(combo + ' 콤보', C.W - 20, 44); }
+    const next = chart.find(e => !e.done);
+    if (next){ g.textAlign = 'center'; g.font = `${Math.round(cw*0.7)}px Jua`; g.fillStyle = '#14213d'; g.fillText(next.m.n, C.W/2, 44); }
+    if (flash && now - flash.t < 0.6){ const s = {p:'퍼펙트!', g:'굿!', m:'미스'}[flash.k]; g.font = `${Math.round(C.H*0.1)}px Jua`; g.lineWidth = 10; g.strokeStyle = '#14213d'; g.fillStyle = flash.k === 'm' ? '#bbb' : flash.k === 'p' ? '#ffd23f' : '#fff'; g.strokeText(s, C.W/2, C.H*0.5 - (now - flash.t)*60); g.fillText(s, C.W/2, C.H*0.5 - (now - flash.t)*60); }
+    if (now < 8*music.beat && now > 0){ const b = Math.floor(now/music.beat); if (b >= 4){ g.font = `${Math.round(C.H*0.16)}px Jua`; g.lineWidth = 10; g.fillStyle = '#ff3d8b'; g.strokeText(['4','3','2','1'][b - 4], C.W/2, C.H*0.55); g.fillText(['4','3','2','1'][b - 4], C.W/2, C.H*0.55); } }
+    if (!angles && !DEMO){ g.font = '30px Jua'; g.fillStyle = '#b00030'; g.fillText('몸이 안 보여요! 한 걸음 뒤로', C.W/2, C.H*0.75); }
+  }
+  if (mode === 'ready'){ const ok = !!angles; readyN = ok ? readyN + 1 : 0; $('rmsg').textContent = ok ? '좋아요! 곧 시작해요' : '카메라 앞에 서 주세요'; if (readyN > 45) start(); }
+  fx.draw(g, dt, 'Jua');
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+function start(){ Sound.init(); const D = DIFF[diff]; music = new Music(D.bpm, 2); chart = makeChart(); score = combo = maxCombo = 0; cnt = {p:0, g:0, m:0}; flash = null; t0 = Sound.t + 0.3; music.start(t0); mode = 'play'; showScreen(''); }
+function finish(){
+  mode = 'result'; music.stop();
+  const b = best('dance' + diff); if (score > b) best('dance' + diff, score);
+  const acc = (cnt.p + cnt.g*0.6)/((cnt.p + cnt.g + cnt.m) || 1);
+  $('winner').textContent = acc > 0.9 ? '댄스왕!' : acc > 0.7 ? '멋져요!' : acc > 0.45 ? '좋아요!' : '한 번 더!';
+  $('final').textContent = score + '점';
+  $('stats').innerHTML = `<div><b>${cnt.p}</b><span>퍼펙트</span></div><div><b>${cnt.g}</b><span>굿</span></div><div><b>${cnt.m}</b><span>미스</span></div><div><b>${maxCombo}</b><span>최대 콤보</span></div>`;
+  $('rbest').textContent = (score > b ? '최고 기록 경신! ' : '최고 점수 ') + Math.max(b, score) + '점';
+  showScreen('result'); bestTxt();
+}
+for (const b of document.querySelectorAll('#diffs button')) b.onclick = () => { diff = +b.dataset.d; for (const x of document.querySelectorAll('#diffs button')) x.classList.toggle('sel', x === b); };
+$('go').onclick = async () => { if (DEMO){ start(); return; } if (await startCamera(1, $('status'))){ readyN = 0; mode = 'ready'; showScreen('ready'); } };
+$('skip').onclick = start;
+$('again').onclick = () => { if (DEMO) start(); else { readyN = 0; mode = 'ready'; showScreen('ready'); } };
+$('home').onclick = () => { mode = 'title'; music?.stop(); showScreen('title'); };
+$('fs').onclick = toggleFull;
+addEventListener('keydown', e => { if (e.key === 'Escape' && mode === 'play') finish(); });
+}
+</script>
+</body>
+</html>

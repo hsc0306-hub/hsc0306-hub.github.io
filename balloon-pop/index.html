@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>풍선 터뜨리기</title>
+<meta name="claude:search" content="웹캠으로 손을 인식하는 풍선 터뜨리기 모션 게임. 카메라에 비친 내 주변으로 떠오르는 풍선을 손으로 터뜨리고, 별 풍선은 보너스, 검은 폭탄 풍선은 피한다. 어린아이도 쉽게 하는 체감형 게임, 둘이 대결 가능.">
+<link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@500;700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../motion-kit/kit.css">
+<style>:root{--bg:#bfe8ff;--veil:rgba(191,232,255,.9);--cool:#ff4f6d;--hot:#ffb000}</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<section id="title" class="screen on">
+  <h1>풍선 터뜨리기</h1>
+  <p>내 주변으로 풍선이 둥실둥실! 손으로 톡 터뜨리세요. 별 풍선은 3점, 검은 폭탄 풍선은 건드리면 −3점.</p>
+  <div class="row"><button class="main" id="go1">혼자 하기</button><button class="main" id="go2">둘이 대결</button></div>
+  <div class="row"><button class="small" id="mouse">마우스로 해보기</button><button class="small" id="fs">전체 화면</button></div>
+  <div class="status" id="status"></div>
+  <p class="hint" id="best"></p>
+</section>
+<section id="ready" class="screen clear">
+  <h2 id="rmsg">카메라 앞에 서 주세요</h2>
+  <p>2~3걸음 뒤로 가서 머리부터 허리, 양팔이 보이게 서면 시작해요</p>
+  <button class="small" id="skip" style="margin-top:auto;margin-bottom:3vh">그냥 시작</button>
+</section>
+<section id="result" class="screen">
+  <div class="big" id="winner"></div>
+  <h2 id="final"></h2>
+  <div class="stats" id="stats"></div>
+  <p id="rbest"></p>
+  <div class="row"><button class="main" id="again">한 판 더</button><button id="home">처음으로</button></div>
+</section>
+<a class="home" href="/">← 오락실</a>
+<script type="module">
+import {$, makeCanvas, showScreen, toggleFull, best, Pose, Sound, Music, startCamera, FX} from '../motion-kit/kit.js';
+{
+const C = makeCanvas($('c')), g = C.g, fx = new FX(), music = new Music(120, 7);
+const LEN = 60, COL = ['#2f6bff', '#ff4f6d'], BC = ['#ff4f6d', '#ffb000', '#3fbf5f', '#2f9bff', '#b35cff', '#ff7ac8'];
+let mode = 'title', input = 'cam', nP = 1, slots = [], sched = [], t0 = 0, now = 0, readyN = 0, mouse = {x:-999, y:-999};
+function mkSlot(i){ return {i, score:0, pop:0, star:0, boom:0, combo:0, sm:null, bs:[], next:0, hands:[], lost:0, lastPop:-9}; }
+function makeSched(){
+  const s = []; let t = 0.6;
+  while (t < LEN - 2){ const p = t/LEN, r = Math.random(); s.push({t, u: (Math.random()*2 - 1)*2.1, k: r < 0.12 ? 'bomb' : r < 0.22 ? 'star' : 'b', c: BC[Math.floor(Math.random()*BC.length)], d: 4.2 - p*1.8, ph: Math.random()*6}); t += (0.8 - p*0.4)*(0.6 + Math.random()*0.8); }
+  return s;
+}
+function bestTxt(){ $('best').textContent = '혼자 하기 최고 점수 ' + best('balloon') + '점'; } bestTxt();
+
+function track(){
+  if (input !== 'cam'){ const s = slots[0]; if (s){ s.sm = {x: C.W/2, y: C.H*0.5, w: Math.min(C.W, C.H*1.4)*0.15}; s.hands = mouse.x > -900 ? [{x: mouse.x, y: mouse.y}] : []; } return; }
+  Pose.detect();
+  const cv = Pose.cover(C.W, C.H), ps = Pose.persons;
+  let as = nP === 1 ? [Pose.main()] : ps.length >= 2 ? [ps[0], ps[ps.length - 1]] : ps.length === 1 ? (ps[0].cx < 0.5 ? [ps[0], null] : [null, ps[0]]) : [null, null];
+  slots.forEach((s, i) => {
+    const p = as[i]; if (!p){ s.lost++; s.hands = []; return; }
+    s.lost = 0; const c = cv.map({x: p.cx, y: p.cy}), w = p.sw*cv.dh;
+    s.sm = s.sm ? {x: s.sm.x*0.75 + c.x*0.25, y: s.sm.y*0.75 + c.y*0.25, w: s.sm.w*0.85 + w*0.15} : {x: c.x, y: c.y, w};
+    s.hands = Pose.hands(p).filter(h => h.ok).map(h => cv.map(h));
+  });
+}
+function bXY(s, b){
+  const a = (now - b.t)/b.d, v = 2.6 - a*5.8, u = b.u + Math.sin(now*1.6 + b.ph)*0.25;
+  return {x: s.sm.x + u*s.sm.w, y: s.sm.y + v*s.sm.w, r: s.sm.w*(b.k === 'star' ? 0.5 : 0.45)};
+}
+function update(){
+  for (const s of slots){
+    while (s.next < sched.length && sched[s.next].t <= now) s.bs.push({...sched[s.next++], popT: -1});
+    if (!s.sm) continue;
+    for (const b of s.bs){
+      if (b.popT >= 0) continue;
+      const q = bXY(s, b);
+      if (s.hands.some(h => Math.hypot(h.x - q.x, h.y - q.y) < q.r*1.25)) pop(s, b, q);
+    }
+    s.bs = s.bs.filter(b => (b.popT < 0 && now - b.t < b.d) || (b.popT >= 0 && now - b.popT < 0.25));
+  }
+}
+function pop(s, b, q){
+  b.popT = now;
+  if (b.k === 'bomb'){ s.score = Math.max(0, s.score - 3); s.boom++; s.combo = 0; Sound.bad(); fx.burst(q.x, q.y, ['#222', '#ff6b00', '#ffd23f'], 36, 700); fx.text(q.x, q.y - q.r, '펑! -3', '#ff6b00', q.r*1.1); return; }
+  s.combo = now - s.lastPop < 0.8 ? s.combo + 1 : 1; s.lastPop = now;
+  const v = (b.k === 'star' ? 3 : 1) + (s.combo >= 5 ? 1 : 0);
+  s.score += v; s.pop++; if (b.k === 'star') s.star++;
+  b.k === 'star' ? Sound.great() : Sound.pop();
+  fx.burst(q.x, q.y, b.k === 'star' ? ['#ffd23f', '#fff'] : [b.c, '#fff'], 22, 500);
+  fx.text(q.x, q.y - q.r, (s.combo >= 5 ? '콤보 ' : '') + '+' + v, b.k === 'star' ? '#ffd23f' : '#fff', q.r*0.9);
+}
+function drawBalloon(q, b){
+  if (b.popT >= 0){ const a = (now - b.popT)/0.25; g.strokeStyle = b.k === 'bomb' ? '#222' : b.c; g.lineWidth = 5; g.globalAlpha = 1 - a; for (let i = 0; i < 8; i++){ const an = i*Math.PI/4, r1 = q.r*(0.6 + a), r2 = q.r*(1 + a*1.2); g.beginPath(); g.moveTo(q.x + Math.cos(an)*r1, q.y + Math.sin(an)*r1); g.lineTo(q.x + Math.cos(an)*r2, q.y + Math.sin(an)*r2); g.stroke(); } g.globalAlpha = 1; return; }
+  const col = b.k === 'bomb' ? '#222' : b.k === 'star' ? '#ffd23f' : b.c, r = q.r;
+  g.strokeStyle = 'rgba(20,33,61,.6)'; g.lineWidth = 2; g.beginPath(); g.moveTo(q.x, q.y + r*1.15); g.quadraticCurveTo(q.x + r*0.3, q.y + r*1.8, q.x - r*0.1, q.y + r*2.4); g.stroke();
+  g.fillStyle = col; g.strokeStyle = '#14213d'; g.lineWidth = 3;
+  g.beginPath(); g.ellipse(q.x, q.y, r*0.88, r*1.05, 0, 0, 7); g.fill(); g.stroke();
+  g.beginPath(); g.moveTo(q.x - r*0.12, q.y + r*1.2); g.lineTo(q.x + r*0.12, q.y + r*1.2); g.lineTo(q.x, q.y + r*1.03); g.closePath(); g.fill(); g.stroke();
+  g.fillStyle = 'rgba(255,255,255,.5)'; g.beginPath(); g.ellipse(q.x - r*0.35, q.y - r*0.45, r*0.18, r*0.3, 0.5, 0, 7); g.fill();
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  if (b.k === 'star'){ g.fillStyle = '#fff'; g.beginPath(); for (let k = 0; k < 10; k++){ const a = -Math.PI/2 + k*Math.PI/5, rr = k % 2 ? r*0.2 : r*0.45; g.lineTo(q.x + Math.cos(a)*rr, q.y + Math.sin(a)*rr); } g.fill(); }
+  if (b.k === 'bomb'){ g.fillStyle = '#ff4f6d'; g.font = `${r*0.6}px Jua`; g.fillText('폭탄', q.x, q.y + r*0.05); }
+}
+
+let lastT = performance.now(), lastCount = 9;
+function frame(t){
+  const dt = Math.min((t - lastT)/1000, 0.05); lastT = t;
+  track();
+  if (mode === 'play'){
+    now = Sound.t - t0; music.update();
+    if (now < 0){ const c = Math.ceil(-now); if (c !== lastCount){ lastCount = c; Sound.beep(false); } }
+    else { if (lastCount){ lastCount = 0; Sound.beep(true); } update(); }
+    if (now >= LEN) finish();
+  }
+  if (input === 'cam' && Pose.video){ Pose.drawVideo(g, C.W, C.H); g.fillStyle = 'rgba(191,232,255,.28)'; g.fillRect(0, 0, C.W, C.H); }
+  else { const gr = g.createLinearGradient(0, 0, 0, C.H); gr.addColorStop(0, '#7fd3ff'); gr.addColorStop(1, '#e8f7ff'); g.fillStyle = gr; g.fillRect(0, 0, C.W, C.H); g.fillStyle = '#fff'; for (const [x, y, r] of [[0.15,0.2,50],[0.7,0.12,40],[0.85,0.35,60]]){ g.beginPath(); g.arc(x*C.W, y*C.H, r, 0, 7); g.arc(x*C.W + r, y*C.H - r*0.3, r*1.1, 0, 7); g.arc(x*C.W + r*2, y*C.H, r*0.9, 0, 7); g.fill(); } }
+  for (const s of slots){
+    if (!s.sm) continue;
+    if (mode === 'play') for (const b of s.bs) drawBalloon(bXY(s, b), b);
+    for (const h of s.hands){ g.fillStyle = COL[s.i]; g.strokeStyle = '#fff'; g.lineWidth = 5; g.beginPath(); g.arc(h.x, h.y, s.sm.w*0.22, 0, 7); g.fill(); g.stroke(); g.fillStyle = '#fff'; g.beginPath(); g.moveTo(h.x, h.y - s.sm.w*0.4); g.lineTo(h.x - s.sm.w*0.06, h.y - s.sm.w*0.2); g.lineTo(h.x + s.sm.w*0.06, h.y - s.sm.w*0.2); g.fill(); }
+  }
+  fx.draw(g, dt, 'Jua');
+  if (mode === 'play'){
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    slots.forEach(s => { const x = nP === 1 ? 110 : (s.i ? C.W - 110 : 110); g.fillStyle = nP === 1 ? '#ff4f6d' : COL[s.i]; g.strokeStyle = '#14213d'; g.lineWidth = 4; g.beginPath(); g.roundRect(x - 90, 16, 180, 84, 18); g.fill(); g.stroke(); g.fillStyle = '#fff'; g.font = '22px Jua'; g.fillText(nP === 1 ? '점수' : (s.i ? '2P' : '1P'), x, 36); g.font = '46px Jua'; g.fillText(s.score, x, 74);
+      if (input === 'cam' && s.lost > 30){ const tx = nP === 2 ? (s.i ? C.W*0.75 : C.W*0.25) : C.W/2, m = (nP === 2 ? (s.i ? '2P' : '1P') + '가 ' : '') + '안 보여요!'; g.font = '30px Jua'; g.lineWidth = 6; g.fillStyle = '#ffd23f'; g.strokeText(m, tx, C.H*0.9); g.fillText(m, tx, C.H*0.9); } });
+    const left = Math.max(0, Math.ceil(LEN - Math.max(0, now)));
+    g.fillStyle = '#14213d'; g.beginPath(); g.roundRect(C.W/2 - 60, 16, 120, 64, 18); g.fill(); g.fillStyle = left <= 10 ? '#ffd23f' : '#fff'; g.font = '44px Jua'; g.fillText(left, C.W/2, 50);
+    if (now < 0.8){ const s = now < 0 ? String(Math.ceil(-now)) : '시작!'; g.font = `${Math.round(C.H*0.2)}px Jua`; g.lineWidth = 10; g.strokeStyle = '#14213d'; g.fillStyle = '#ffd23f'; g.strokeText(s, C.W/2, C.H*0.45); g.fillText(s, C.W/2, C.H*0.45); }
+  }
+  if (mode === 'ready'){ const ok = Pose.persons.length >= nP; readyN = ok ? readyN + 1 : 0; $('rmsg').textContent = ok ? '좋아요! 곧 시작해요' : nP === 2 ? `둘이 나란히 서 주세요 (${Pose.persons.length}/2)` : '카메라 앞에 서 주세요'; if (readyN > 45) start(); }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+function start(){ Sound.init(); sched = makeSched(); slots = Array.from({length: nP}, (_, i) => mkSlot(i)); t0 = Sound.t + 3.4; music.start(t0); lastCount = 9; mode = 'play'; showScreen(''); }
+function finish(){
+  mode = 'result'; music.stop();
+  const sc = slots.map(s => s.score);
+  if (nP === 1){ const b = best('balloon'); $('winner').textContent = sc[0] > b ? '최고 기록!' : '끝!'; if (sc[0] > b) best('balloon', sc[0]); $('rbest').textContent = '최고 점수 ' + Math.max(b, sc[0]) + '점'; }
+  else { $('winner').textContent = sc[0] === sc[1] ? '무승부!' : sc[0] > sc[1] ? '1P 승리!' : '2P 승리!'; $('rbest').textContent = ''; }
+  $('final').textContent = nP === 1 ? sc[0] + '점' : sc.join(' : ');
+  $('stats').innerHTML = slots.map(s => `<div><b>${s.pop}</b><span>${nP === 2 ? (s.i ? '2P ' : '1P ') : ''}터뜨린 풍선</span></div><div><b>${s.star}</b><span>별 풍선</span></div><div><b>${s.boom}</b><span>폭탄</span></div>`).join('');
+  showScreen('result'); Sound.great(); bestTxt();
+}
+async function camGo(n){ nP = n; input = 'cam'; if (await startCamera(n, $('status'))){ slots = Array.from({length: n}, (_, i) => mkSlot(i)); readyN = 0; mode = 'ready'; showScreen('ready'); } }
+$('go1').onclick = () => camGo(1);
+$('go2').onclick = () => camGo(2);
+$('mouse').onclick = () => { input = 'mouse'; nP = 1; start(); };
+$('skip').onclick = start;
+$('again').onclick = () => { if (input === 'cam'){ readyN = 0; mode = 'ready'; showScreen('ready'); } else start(); };
+$('home').onclick = () => { mode = 'title'; slots = []; music.stop(); showScreen('title'); };
+$('fs').onclick = toggleFull;
+$('c').addEventListener('pointermove', e => { mouse.x = e.clientX; mouse.y = e.clientY; });
+addEventListener('keydown', e => { if (e.key === 'Escape' && mode === 'play') finish(); });
+}
+</script>
+</body>
+</html>
