@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0b0f1e">
+<title>빛검 대결 컨트롤러</title>
+<meta name="claude:search" content="빛검 대결 게임의 휴대폰 컨트롤러 페이지. 휴대폰의 기울기와 회전 센서로 칼의 방향과 휘두르기를 읽어 TV 화면으로 실시간 전송한다.">
+<link rel="icon" href="icon-192.png">
+<link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Noto+Sans+KR:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0b0f1e;--ink:#eef2ff;--c:#3ad7ff}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:17px/1.5 "Noto Sans KR",system-ui,sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+main{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:max(20px,env(safe-area-inset-top)) 22px max(20px,env(safe-area-inset-bottom));text-align:center}
+h1{font:400 44px/1.05 "Black Han Sans",sans-serif;margin:0;color:var(--c);text-shadow:0 0 18px var(--c)}
+p{margin:0;color:#b8c0e0}
+button{font:900 22px "Noto Sans KR";min-height:64px;width:min(100%,360px);border-radius:18px;border:3px solid var(--c);background:transparent;color:var(--ink)}
+button.main{background:var(--c);color:var(--bg)}
+button:focus-visible{outline:4px solid #ffd23f;outline-offset:3px}
+#blade{width:22px;height:46vh;max-height:340px;border-radius:12px;background:linear-gradient(#fff,var(--c));box-shadow:0 0 30px var(--c),0 0 70px var(--c);transform-origin:50% 100%;transition:transform .05s}
+#hilt{width:40px;height:70px;border-radius:10px;background:#5a6378;border:3px solid #9aa3b8;margin-top:-6px}
+#st{font-weight:900;color:#ffd23f;min-height:1.5em}
+.dot{display:inline-block;width:12px;height:12px;border-radius:50%;background:#ff4560;margin-right:6px;vertical-align:middle}
+.dot.on{background:#3fe07a}
+</style>
+</head>
+<body>
+<main>
+  <h1 id="who">빛검 1P</h1>
+  <p id="msg">휴대폰을 칼 손잡이처럼 세로로 쥐세요. 윗부분이 칼끝이에요.</p>
+  <button class="main" id="start">센서 켜고 연결하기</button>
+  <div id="ctl" style="display:none;flex-direction:column;align-items:center;gap:14px;width:100%">
+    <div id="blade"></div><div id="hilt"></div>
+    <div><span class="dot" id="dot"></span><span id="conn">연결 중…</span></div>
+    <button id="cal">보정 — TV 쪽으로 겨누고 누르기</button>
+  </div>
+  <div id="st"></div>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
+<script>
+{
+const SB_URL = 'https://norbmxiohsblcpgxezrn.supabase.co', SB_KEY = 'sb_publishable_yTIbDuqwKMk7tYIGnhU8gg_mIlK46iX';
+const q = new URLSearchParams(location.search), room = (q.get('r') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6), P = q.get('p') === '2' ? 2 : 1;
+const $ = id => document.getElementById(id);
+const COL = P === 1 ? '#3ad7ff' : '#ff4560';
+document.documentElement.style.setProperty('--c', COL);
+$('who').textContent = '빛검 ' + P + 'P';
+if (!room) { $('msg').textContent = 'TV 화면의 QR코드를 다시 찍어 주세요.'; $('start').style.display = 'none'; }
+
+let ori = null, a0 = null, spin = 0, ch = null, live = false, lastHello = 0, wake = null;
+function vec(o){
+  const r = Math.PI/180, a = (o.alpha - (a0 ?? o.alpha))*r, b = o.beta*r;
+  return {x: -Math.cos(b)*Math.sin(a), y: Math.cos(b)*Math.cos(a), z: Math.sin(b)};
+}
+function onOri(e){ if (e.alpha == null) return; ori = {alpha: e.alpha, beta: e.beta, gamma: e.gamma}; if (a0 == null) a0 = e.alpha; }
+function onMot(e){ const r = e.rotationRate; if (!r) return; const s = Math.hypot(r.alpha || 0, r.beta || 0, r.gamma || 0); spin = Math.max(spin*0.6, s); }
+
+async function begin(){
+  try {
+    if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function'){
+      const r1 = await DeviceOrientationEvent.requestPermission();
+      if (r1 !== 'granted') throw new Error('perm');
+      if (typeof DeviceMotionEvent.requestPermission === 'function') await DeviceMotionEvent.requestPermission().catch(() => {});
+    }
+  } catch(e){ $('st').textContent = '동작 센서를 허용해야 해요. 새로고침 후 "허용"을 눌러 주세요.'; return; }
+  addEventListener('deviceorientation', onOri);
+  addEventListener('devicemotion', onMot);
+  try { wake = await navigator.wakeLock?.request('screen'); } catch(e){}
+  $('start').style.display = 'none'; $('ctl').style.display = 'flex';
+  $('msg').textContent = '윗부분을 TV 쪽으로 겨누고 "보정"을 눌러 주세요.';
+  setTimeout(() => { if (!ori) $('st').textContent = '센서 값이 안 들어와요. 다른 브라우저(크롬·사파리)로 열어 주세요.'; }, 2500);
+  connect();
+  setInterval(send, 40);
+}
+function connect(){
+  const sb = window.supabase.createClient(SB_URL, SB_KEY, {realtime: {params: {eventsPerSecond: 30}}});
+  ch = sb.channel('saber-' + room, {config: {broadcast: {self: false}}});
+  ch.on('broadcast', {event: 'fx'}, ({payload}) => {
+    if (payload.p !== P) return;
+    try { navigator.vibrate?.(payload.ms || 60); } catch(e){}
+    if (payload.t) $('st').textContent = payload.t;
+  });
+  ch.on('broadcast', {event: 'tv'}, () => { live = true; $('dot').classList.add('on'); $('conn').textContent = 'TV와 연결됨'; });
+  ch.subscribe(s => { if (s === 'SUBSCRIBED'){ $('conn').textContent = 'TV 찾는 중…'; hello(); } else if (s === 'CHANNEL_ERROR' || s === 'TIMED_OUT'){ $('conn').textContent = '연결이 끊겼어요. 다시 시도 중…'; } });
+}
+function hello(){ ch?.send({type: 'broadcast', event: 'hello', payload: {p: P}}); lastHello = performance.now(); }
+function send(){
+  if (!ori || !ch) return;
+  const v = vec(ori);
+  ch.send({type: 'broadcast', event: 'm', payload: {p: P, x: +v.x.toFixed(3), y: +v.y.toFixed(3), z: +v.z.toFixed(3), s: Math.round(spin)}});
+  if (performance.now() - lastHello > 2000) hello();
+  // 휴대폰 화면의 칼도 기울기 표시
+  const ang = Math.atan2(v.x, Math.max(0.05, v.z))*180/Math.PI;
+  $('blade').style.transform = `rotate(${ang.toFixed(1)}deg) scaleY(${(0.35 + 0.65*Math.min(1, Math.hypot(v.x, v.z))).toFixed(2)})`;
+}
+$('start').onclick = begin;
+$('cal').onclick = () => { if (ori){ a0 = ori.alpha; $('st').textContent = '보정 완료!'; try{ navigator.vibrate?.(30); }catch(e){} } };
+document.addEventListener('visibilitychange', async () => { if (document.visibilityState === 'visible' && wake !== null){ try { wake = await navigator.wakeLock?.request('screen'); } catch(e){} } });
+}
+</script>
+</body>
+</html>
