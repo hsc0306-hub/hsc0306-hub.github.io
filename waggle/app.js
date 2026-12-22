@@ -133,7 +133,7 @@ function race() {
     if (s !== lastS) { lastS = s; const c = $('#ck'); c.textContent = s; c.classList.toggle('hot', s <= 5); if (s <= 5 && s) tone(660, .1); if (s === 5) say('5초 남았어요!'); if (!s) { say('점수를 모으고 있어요…'); tone(330, .7, 'sawtooth', .08); } }
     if (now > nextD) {
       nextD = now + 300; const sc = avg(R), L = ranked(sc), mx = Math.max(.01, L[0].s), pr = clamp(1 - left / g.dur, .02, 1);
-      for (const e of el) { const x = L.find(l => l.id === e.t); if (!x) continue; e.r.style.left = `calc(${(clamp(x.s / mx, 0, 1) * pr * 100).toFixed(1)}% - ${(clamp(x.s / mx, 0, 1) * pr).toFixed(3)} * min(13cqw, 60px))`; e.s.textContent = fmt(x.s); e.e.textContent = x.s > 0 ? x.r : '-'; e.w.classList.toggle('top', x.r === 1 && x.s > 0); }
+      for (const e of el) { const x = L.find(l => l.id === e.t); if (!x) continue; const k = clamp(x.s / mx, 0, 1) * pr * 100; e.r.style.left = k + '%'; e.r.style.transform = `translateX(${-k}%)`; e.s.textContent = fmt(x.s); e.e.textContent = x.s > 0 ? x.r : '-'; e.w.classList.toggle('top', x.r === 1 && x.s > 0); }
       if (L[0].s > 0 && L[1]?.s !== L[0].s && L[0].id !== lead) { if (lead && left > 5.5) { say(`${L[0].id}, 역전!`); tone(988, .15, 'triangle', .1); } else if (!lead) say(`${L[0].id} 선두!`); lead = L[0].id; }
     }
     if (left * 1000 < -grace) return result(); H.af = requestAnimationFrame(loop);
