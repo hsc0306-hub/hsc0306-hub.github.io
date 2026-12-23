@@ -9,7 +9,7 @@ let toastT; const toast = m => { const t = $('#toast'); t.textContent = m; t.hid
 
 /* ── 소리 ── */
 let AC, mute = false;
-const wake = () => { try { AC ??= new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume(); } catch {} };
+const wake = () => { try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume(); } catch {} };
 addEventListener('pointerdown', wake, true); addEventListener('keydown', wake, true);
 function tone(f, d = .12, type = 'square', v = .06, at = 0) { if (!AC || mute || AC.state !== 'running') return; const t = AC.currentTime + at, o = AC.createOscillator(), g = AC.createGain(); o.type = type; o.frequency.value = f; g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.0001, t + d); o.connect(g).connect(AC.destination); o.start(t); o.stop(t + d); }
 const fanfare = () => [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f, .28, 'triangle', .12, i * .13));
@@ -84,15 +84,18 @@ function hostGet(m) {
   if (m.k === 's' && R && m.r === R.id && ['play', 'count'].includes(H.ph)) R.S[m.id] = { tm, nm, s: Number(m.s) || 0 };
   if (m.k === 'a' && H.ph === 'quiz' && H.Q && !H.Q.shown && m.r === H.Q.pub.r && m.i === H.Q.i) { const A = H.Q.A[H.Q.i]; if (!A[m.id]) { A[m.id] = { tm, nm, a: m.a, t: clamp((H.Q.end - performance.now()) / QUIZ_SEC / 1000, 0, 1) }; const e = $('#qn'); if (e) e.textContent = Object.keys(A).length + '명 답했어요'; } }
 }
-const scr = h => { clearTimeout(H.tm); cancelAnimationFrame(H.af); $('#scr').innerHTML = h; document.body.classList.toggle('racing', ['count', 'play', 'quiz'].includes(H.ph)); document.body.classList.toggle('split', SOLO && ['count', 'play', 'quiz'].includes(H.ph)); };
+const scr = h => { clearTimeout(H.tm); cancelAnimationFrame(H.af); $('#scr').innerHTML = h; document.body.classList.toggle('racing', ['count', 'play', 'quiz'].includes(H.ph)); document.body.classList.toggle('split', SOLO && ['count', 'play', 'quiz'].includes(H.ph)); fit(); };
+// 옛 TV 브라우저도 되도록 화면 크기를 직접 재서 --w, --h(1%)로 알려 줌
+function fit() { const h = $('#host'), W = h.clientWidth, T = h.clientHeight; if (!W) return; h.style.setProperty('--w', W / 100 + 'px'); h.style.setProperty('--h', T / 100 + 'px'); h.classList.toggle('narrow', W <= 700); const l = $('#scr .lane'); if (l) h.style.setProperty('--m', Math.max(16, Math.min(l.clientHeight * .92, W * .15)) + 'px'); }
+addEventListener('resize', fit);
 const click = (s, f) => document.querySelectorAll('#scr ' + s).forEach(b => b.onclick = () => f(b));
 const setPh = p => { H.ph = p; };
 
 function lobby() {
   setPh('lobby'); const url = location.origin + location.pathname + (LOCAL ? '?local' : '') + '#' + H.code; let q = '';
   try { const c = qrcode(0, 'M'); c.addData(url); c.make(); q = c.createSvgTag({ scalable: true, margin: 4 }); } catch { q = '<p>QR을 만들지 못했어요. 아래 번호로 들어와 주세요.</p>'; }
-  scr(`<div class="bunting" style="background-color:var(--sky)"></div><div class="pad lob"><div><div class="qr">${q}</div><div class="j">참가 번호</div><div class="j code">${H.code}</div><div class="qs"><button class="btn" data-z="-1">QR 작게</button><button class="btn" data-z="1">QR 크게</button></div></div><div><h1>QR 찍고<br>우리 팀에 모여요!</h1><p>폰 카메라로 QR을 찍고, 이름과 팀을 고르면 끝. 앱 설치도 가입도 없어요.</p><div class="chips" id="tms"></div><div class="row" style="justify-content:flex-start"><button class="btn y" id="nx">게임 고르기</button></div></div></div>`);
-  const size = d => { const z = clamp((store.get('wg-qr') || 1) + d * .2, .4, 2); store.set('wg-qr', z); $('#scr .qr').style.setProperty('--qz', z); }; size(0); click('[data-z]', b => size(+b.dataset.z));
+  scr(`<div class="bar lb"><h2>QR 찍고 우리 팀에 모여요!</h2><button class="btn l" data-z="-1">QR 작게</button><button class="btn l" data-z="1">QR 크게</button><button class="btn y" id="nx">게임 고르기</button></div><div class="bunting"></div><div class="pad lob"><div class="card"><div class="qr">${q}</div><div class="j">참가 번호</div><div class="j code">${H.code}</div></div><p>폰 카메라로 QR을 찍고 이름과 팀을 고르면 끝. 앱 설치도 가입도 없어요.</p><div class="chips" id="tms"></div></div>`);
+  const size = d => { const z = clamp((store.get('wg-qr2') || 1) + d * .2, .4, 2); store.set('wg-qr2', z); $('#scr .qr').style.setProperty('--qz', z); }; size(0); click('[data-z]', b => size(+b.dataset.z));
   lobbyTeams(); click('#nx', menu); H.next = menu; push();
 }
 function lobbyTeams() { const e = $('#tms'); if (!e) return; const T = teams(); e.innerHTML = T.length ? T.map(t => `<div class="chip"><span>${mascot(t.c, 1)}</span>${esc(t.id)} <small>${mem(t.id)}명</small></div>`).join('') : '<p>첫 번째 팀을 기다리고 있어요</p>'; }
@@ -106,7 +109,7 @@ function menu(cat) {
 }
 function sideBar() {
   const e = $('#side'); if (!e) return; const L = ranked(total());
-  e.innerHTML = '<h3>종합 순위</h3>' + (L.length ? L.map(t => `<button class="tm" data-t="${esc(t.id)}"><span>${mascot(t.c, 1)}</span><b>${t.r}위 ${esc(t.id)}</b>${t.s}점</button>${H.open === t.id ? '<div class="adj"><button data-v="10">+10</button><button data-v="-10">-10</button><button data-v="x">팀 빼기</button></div>' : ''}`).join('') : '<p>아직 팀이 없어요. QR로 먼저 들어와 주세요.</p>') + (H.log.length ? `<button class="tm" id="undo"><b>↩ 마지막 판(${esc(H.log.at(-1).n)}) 취소</b></button>` : '');
+  e.innerHTML = '<h3>종합 순위</h3>' + (L.length ? L.map(t => `<button class="tm" data-t="${esc(t.id)}"><span>${mascot(t.c, 1)}</span><b>${t.r}위 ${esc(t.id)}</b>${t.s}점</button>${H.open === t.id ? '<div class="adj"><button data-v="10">+10</button><button data-v="-10">-10</button><button data-v="x">팀 빼기</button></div>' : ''}`).join('') : '<p>아직 팀이 없어요. QR로 먼저 들어와 주세요.</p>') + (H.log.length ? `<button class="tm" id="undo"><b>↩ 마지막 판(${esc(H.log[H.log.length - 1].n)}) 취소</b></button>` : '');
   e.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { H.open = H.open === b.dataset.t ? null : b.dataset.t; sideBar(); });
   e.querySelectorAll('[data-v]').forEach(b => b.onclick = () => { if (b.dataset.v === 'x') { for (const p in H.P) if (H.P[p].tm === H.open) delete H.P[p]; delete H.T[H.open]; H.open = null; soon(); } else H.T[H.open].adj += +b.dataset.v; save(); sideBar(); });
   const u = $('#undo'); if (u) u.onclick = () => { H.log.pop(); save(); sideBar(); toast('마지막 판 점수를 뺐어요'); };
@@ -146,7 +149,7 @@ function result(R = H.R) {
   setPh('result'); const sc = avg(R), L = ranked(sc), pt = {}; L.forEach(t => pt[t.id] = t.s > 0 ? PTS[t.r - 1] : 0);
   if (!R.tryout) { H.log.push({ n: R.g.n, pt }); H.did[R.g.id] = 1; save(); }
   R.res = L.map(t => [t.id, t.r, t.s, R.tryout ? 0 : pt[t.id]]); const best = Object.values(R.S).filter(p => p.s > 0).sort((a, b) => b.s - a.s).slice(0, 3);
-  scr(`<div class="mid"><h1 style="font-size:clamp(28px,5cqw,84px)">${R.g.n}${R.tryout ? ' 연습' : ''} 결과</h1><div class="rank">${L.map(t => `<div class="rk"><i style="font-style:normal">${t.r}</i><span>${mascot(t.c, 1)}</span><b>${esc(t.id)}</b><small>${fmt(t.s)}${R.g.u}</small><em style="font-style:normal">${R.tryout ? '' : '+' + pt[t.id]}</em></div>`).join('')}</div>${best.length ? `<p>개인 최고 기록: ${best.map(b => `${esc(b.nm || '참가자')}(${esc(b.tm)}) ${fmt(b.s)}${R.g.u}`).join(' · ')}</p>` : ''}<div class="row"><button class="btn y" id="nx">다음 게임</button><button class="btn l" id="ag">${R.tryout ? '이제 진짜로' : '한 번 더'}</button><button class="btn" id="fin">시상식</button></div></div>`);
+  scr(`<div class="mid"><h1 style="font-size:clamp(28px,calc(var(--w)*5),84px)">${R.g.n}${R.tryout ? ' 연습' : ''} 결과</h1><div class="rank">${L.map(t => `<div class="rk"><i style="font-style:normal">${t.r}</i><span>${mascot(t.c, 1)}</span><b>${esc(t.id)}</b><small>${fmt(t.s)}${R.g.u}</small><em style="font-style:normal">${R.tryout ? '' : '+' + pt[t.id]}</em></div>`).join('')}</div>${best.length ? `<p>개인 최고 기록: ${best.map(b => `${esc(b.nm || '참가자')}(${esc(b.tm)}) ${fmt(b.s)}${R.g.u}`).join(' · ')}</p>` : ''}<div class="row"><button class="btn y" id="nx">다음 게임</button><button class="btn l" id="ag">${R.tryout ? '이제 진짜로' : '한 번 더'}</button><button class="btn" id="fin">시상식</button></div></div>`);
   if (L[0]?.s > 0) { fanfare(); confetti(120); } H.next = menu; click('#nx', menu); click('#ag', () => R.quiz ? quizIntro(R.quiz) : intro(R.g)); click('#fin', final); push();
 }
 function final() {
@@ -188,13 +191,13 @@ function reveal() {
   Q.pub.show = x.a; push(); tone(1047, .4, 'triangle', .12); $('#ck').textContent = '끝';
   H.next = quizNext; $('#qb').innerHTML = `<button class="btn y">${Q.i + 1 < Q.L.length ? '다음 문제' : '결과 보기'}</button>`; click('#qb button', quizNext);
 }
-function quizEnd() { const Q = H.Q, S = {}; Q.A.forEach((A, i) => { for (const id in A) { S[id] ??= { tm: A[id].tm, nm: A[id].nm, s: 0 }; if (A[id].a === Q.L[i].a) S[id].s += Math.round(50 + 50 * A[id].t); } }); H.R = { g: { id: 'q-' + Q.z.id, n: Q.z.n, u: '점', dur: 0 }, id: Q.id, seed: 0, t0: 0, S, quiz: Q.z }; result(); }
+function quizEnd() { const Q = H.Q, S = {}; Q.A.forEach((A, i) => { for (const id in A) { S[id] = S[id] || { tm: A[id].tm, nm: A[id].nm, s: 0 }; if (A[id].a === Q.L[i].a) S[id].s += Math.round(50 + 50 * A[id].t); } }); H.R = { g: { id: 'q-' + Q.z.id, n: Q.z.n, u: '점', dur: 0 }, id: Q.id, seed: 0, t0: 0, S, quiz: Q.z }; result(); }
 
 /* 경품 추첨 — 당첨자는 먼저 고르게 뽑고, 화면은 그 결과를 보여줌 */
 const LOTS = [['두구두구 뽑기', '이름이 빠르게 바뀌다 멈춰요'], ['돌림판', '빙글빙글 돌아 한 명'], ['오리 경주', '먼저 도착한 오리가 당첨']];
 const fair = n => { const b = new Uint32Array(1), lim = Math.floor(2 ** 32 / n) * n; do crypto.getRandomValues(b); while (b[0] >= lim); return b[0] % n; };
 function lot(k) {
-  setPh('lot'); H.next = null; H.won ??= []; let busy = false;
+  setPh('lot'); H.next = null; H.won = H.won || []; let busy = false;
   scr(`<div class="bar"><h2>${LOTS[k][0]}</h2><button class="btn l" id="bk">뒤로</button></div><div class="lot"><aside><b class="j">추첨 명단 <span id="ln"></span></b><textarea id="ls" aria-label="추첨 명단" placeholder="이름을 한 줄에 하나씩"></textarea><div class="row"><button class="btn y" id="pp">참가자 넣기</button><button class="btn l" id="nn">번호 넣기</button></div><input id="nm" type="number" min="1" max="999" value="30" aria-label="마지막 번호"><b class="j">당첨</b><div class="win" id="wn"></div><button class="btn l" id="rs">당첨 비우기</button></aside><div class="st"><div id="stg" style="display:contents"><div class="slot">두근두근</div></div><button class="btn y" id="go">뽑기!</button></div></div>`);
   const ls = $('#ls'), g = $('#stg'), names = () => [...new Set(ls.value.split('\n').map(s => s.trim()).filter(Boolean))], pool = () => names().filter(n => !H.won.includes(n));
   const wins = () => { $('#wn').innerHTML = H.won.map(w => `<span>${esc(w)}</span>`).join(''); $('#ln').textContent = `${pool().length}명 남음`; };
@@ -208,11 +211,11 @@ function lot(k) {
     if (k === 0) { let d = 40; g.innerHTML = '<div class="slot"></div>'; const e = g.firstChild; const f = () => { d *= 1.09; const end = d > 480; e.textContent = end ? w : rnd(); tone(end ? 1047 : 500, .05); end ? done(w) : setTimeout(f, d); }; f(); }
     if (k === 1) {
       const S = some(12), n = S.length, c = document.createElement('canvas'); c.width = c.height = 900; g.innerHTML = ''; g.append(c); const x = c.getContext('2d'), col = ['#fff', '#ffcb1f', '#2468e8', '#23a455'], a = Math.PI * 2 / n, to = Math.PI * 12 - Math.PI / 2 - (S.indexOf(w) + .2 + Math.random() * .6) * a, t0 = performance.now(); let last = 0;
-      const f = t => { const u = clamp((t - t0) / 6000, 0, 1), r = to * (1 - (1 - u) ** 3); x.clearRect(0, 0, 900, 900); S.forEach((s, i) => { x.fillStyle = col[(i + (n % 4 === 1 && i === n - 1 ? 1 : 0)) % 4]; x.beginPath(); x.moveTo(450, 460); x.arc(450, 460, 420, r + i * a, r + (i + 1) * a); x.fill(); x.save(); x.translate(450, 460); x.rotate(r + (i + .5) * a); x.fillStyle = i % 4 > 1 ? '#fff' : '#1b2550'; x.font = '40px Jua'; x.textAlign = 'right'; x.textBaseline = 'middle'; x.fillText(s, 395, 0, 290); x.restore(); }); x.fillStyle = '#1b2550'; x.beginPath(); x.arc(450, 460, 46, 0, 7); x.moveTo(415, 4); x.lineTo(485, 4); x.lineTo(450, 80); x.fill(); const k = Math.floor(r / a); if (k !== last) { last = k; tone(700, .03); } if (u < 1) requestAnimationFrame(f); else { const e = document.createElement('div'); e.className = 'j'; e.style.fontSize = 'clamp(28px,5cqw,80px)'; e.textContent = w + ' 당첨!'; g.append(e); done(w); } }; requestAnimationFrame(f);
+      const f = t => { const u = clamp((t - t0) / 6000, 0, 1), r = to * (1 - (1 - u) ** 3); x.clearRect(0, 0, 900, 900); S.forEach((s, i) => { x.fillStyle = col[(i + (n % 4 === 1 && i === n - 1 ? 1 : 0)) % 4]; x.beginPath(); x.moveTo(450, 460); x.arc(450, 460, 420, r + i * a, r + (i + 1) * a); x.fill(); x.save(); x.translate(450, 460); x.rotate(r + (i + .5) * a); x.fillStyle = i % 4 > 1 ? '#fff' : '#1b2550'; x.font = '40px Jua'; x.textAlign = 'right'; x.textBaseline = 'middle'; x.fillText(s, 395, 0, 290); x.restore(); }); x.fillStyle = '#1b2550'; x.beginPath(); x.arc(450, 460, 46, 0, 7); x.moveTo(415, 4); x.lineTo(485, 4); x.lineTo(450, 80); x.fill(); const k = Math.floor(r / a); if (k !== last) { last = k; tone(700, .03); } if (u < 1) requestAnimationFrame(f); else { const e = document.createElement('div'); e.className = 'j'; e.style.fontSize = 'clamp(28px,calc(var(--w)*5),80px)'; e.textContent = w + ' 당첨!'; g.append(e); done(w); } }; requestAnimationFrame(f);
     }
     if (k === 2) {
-      const S = some(8); g.innerHTML = `<div class="duck">${S.map(s => `<div class="lane"><div class="who">${esc(s)}</div><div class="run"><span>${mascot(9)}</span></div></div>`).join('')}</div>`; const e = [...g.querySelectorAll('.run span')], pos = S.map(() => 0), wi = S.indexOf(w); let t = 0;
-      const f = () => { t++; const base = t / 36 * 88; pos.forEach((_, i) => { const tgt = i === wi ? base : base * (.93 - i * .012) + (t < 26 ? 9 : 0); pos[i] = Math.max(pos[i], Math.min(i === wi ? 88 : 83, tgt + (t < 28 ? Math.random() * 14 - 8 : 0))); e[i].style.left = pos[i] + '%'; }); tone(500 + t * 12, .05); if (t < 36) setTimeout(f, 220); else setTimeout(() => { const d = document.createElement('div'); d.className = 'j'; d.style.cssText = 'position:absolute;font-size:clamp(30px,6cqw,100px);background:var(--sun);color:var(--ink);padding:.2em .6em;border-radius:16px'; d.textContent = w + ' 당첨!'; g.append(d); done(w); }, 500); }; f();
+      const S = some(8); g.innerHTML = `<div class="duck">${S.map(s => `<div class="lane"><div class="who">${esc(s)}</div><div class="run"><span>${mascot(9)}</span></div></div>`).join('')}</div>`; fit(); const e = [...g.querySelectorAll('.run span')], pos = S.map(() => 0), wi = S.indexOf(w); let t = 0;
+      const f = () => { t++; const base = t / 36 * 88; pos.forEach((_, i) => { const tgt = i === wi ? base : base * (.93 - i * .012) + (t < 26 ? 9 : 0); pos[i] = Math.max(pos[i], Math.min(i === wi ? 88 : 83, tgt + (t < 28 ? Math.random() * 14 - 8 : 0))); e[i].style.left = pos[i] + '%'; }); tone(500 + t * 12, .05); if (t < 36) setTimeout(f, 220); else setTimeout(() => { const d = document.createElement('div'); d.className = 'j'; d.style.cssText = 'position:absolute;font-size:clamp(30px,calc(var(--w)*6),100px);background:var(--sun);color:var(--ink);padding:.2em .6em;border-radius:16px'; d.textContent = w + ' 당첨!'; g.append(d); done(w); }, 500); }; f();
     }
   }); push();
 }
@@ -298,7 +301,7 @@ $('#goSolo').onclick = () => { SOLO = true; document.body.classList.add('duo'); 
 $('#snd').onclick = e => { mute = !mute; e.target.textContent = mute ? '소리 켜기' : '소리 끄기'; };
 $('#full').onclick = () => { try { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => {}); } catch {} };
 if (!document.documentElement.requestFullscreen) $('#full').hidden = true;
-addEventListener('keydown', e => { if (!H || /INPUT|TEXTAREA/.test(e.target.tagName)) return; if ([' ', 'PageDown', 'ArrowRight', 'Enter'].includes(e.key)) { if (e.target.tagName === 'BUTTON' && e.key !== 'PageDown' && e.key !== 'ArrowRight') { if (H.next && !e.repeat && e.key === ' ') e.preventDefault(); else return; } if (H.next && !e.repeat) { const n = H.next; e.preventDefault(); n(); } } });
+addEventListener('keydown', e => { if (!H || /INPUT|TEXTAREA/.test(e.target.tagName)) return; if ([' ', 'PageDown', 'ArrowRight'].includes(e.key)) { if (e.target.tagName === 'BUTTON' && e.key !== 'PageDown' && e.key !== 'ArrowRight') { if (H.next && !e.repeat && e.key === ' ') e.preventDefault(); else return; } if (H.next && !e.repeat) { const n = H.next; e.preventDefault(); n(); } } });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && P?.net && P.tm && !P.form) join(); });
 try { let wl; const lock = async () => { try { wl = await navigator.wakeLock?.request('screen'); } catch {} }; addEventListener('pointerdown', () => { if (!wl || wl.released) lock(); }); } catch {}
 const oldH = store.get('wg-host');
