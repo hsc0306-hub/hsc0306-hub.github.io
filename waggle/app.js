@@ -90,8 +90,9 @@ const setPh = p => { H.ph = p; };
 
 function lobby() {
   setPh('lobby'); const url = location.origin + location.pathname + (LOCAL ? '?local' : '') + '#' + H.code; let q = '';
-  try { const c = qrcode(0, 'M'); c.addData(url); c.make(); q = c.createSvgTag({ scalable: true, margin: 1 }); } catch { q = '<p>QR을 만들지 못했어요. 아래 번호로 들어와 주세요.</p>'; }
-  scr(`<div class="bunting" style="background-color:var(--sky)"></div><div class="pad lob"><div><div class="qr">${q}</div><div class="j">참가 번호</div><div class="j code">${H.code}</div></div><div><h1>QR 찍고<br>우리 팀에 모여요!</h1><p>폰 카메라로 QR을 찍고, 이름과 팀을 고르면 끝. 앱 설치도 가입도 없어요.</p><div class="chips" id="tms"></div><div class="row" style="justify-content:flex-start"><button class="btn y" id="nx">게임 고르기</button></div></div></div>`);
+  try { const c = qrcode(0, 'M'); c.addData(url); c.make(); q = c.createSvgTag({ scalable: true, margin: 4 }); } catch { q = '<p>QR을 만들지 못했어요. 아래 번호로 들어와 주세요.</p>'; }
+  scr(`<div class="bunting" style="background-color:var(--sky)"></div><div class="pad lob"><div><div class="qr">${q}</div><div class="j">참가 번호</div><div class="j code">${H.code}</div><div class="qs"><button class="btn" data-z="-1">QR 작게</button><button class="btn" data-z="1">QR 크게</button></div></div><div><h1>QR 찍고<br>우리 팀에 모여요!</h1><p>폰 카메라로 QR을 찍고, 이름과 팀을 고르면 끝. 앱 설치도 가입도 없어요.</p><div class="chips" id="tms"></div><div class="row" style="justify-content:flex-start"><button class="btn y" id="nx">게임 고르기</button></div></div></div>`);
+  const size = d => { const z = clamp((store.get('wg-qr') || 1) + d * .2, .4, 2); store.set('wg-qr', z); $('#scr .qr').style.setProperty('--qz', z); }; size(0); click('[data-z]', b => size(+b.dataset.z));
   lobbyTeams(); click('#nx', menu); H.next = menu; push();
 }
 function lobbyTeams() { const e = $('#tms'); if (!e) return; const T = teams(); e.innerHTML = T.length ? T.map(t => `<div class="chip"><span>${mascot(t.c, 1)}</span>${esc(t.id)} <small>${mem(t.id)}명</small></div>`).join('') : '<p>첫 번째 팀을 기다리고 있어요</p>'; }
