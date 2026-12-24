@@ -148,5 +148,11 @@ h1{font-weight:400;font-size:clamp(44px,9vw,84px);line-height:1;margin:max(3vh,3
 
 <script src="three.min.js"></script>
 <script src="game.js"></script>
+<script>
+if (!window.__omGame) { // 3D를 켤 수 없거나 파일을 다 못 받았을 때
+  const b = document.getElementById('start'); b.disabled = true; b.textContent = '시작할 수 없어요'; b.style.opacity = .6; document.getElementById('rooms').hidden = true;
+  document.getElementById('how').textContent = '이 브라우저에서 3D 화면을 켜지 못했어요. 새로고침해 보고, 그래도 안 되면 최신 크롬이나 사파리로 열어 주세요.';
+}
+</script>
 </body>
 </html>
