@@ -63,6 +63,8 @@
 </div>
 <script>
 const GAMES = [
+  {name:"에이펙스 드리프트 제로", path:"https://apexdriftzero.com/play/start/?lang=ko", icon:"", emoji:"🏎️", color:"#ff5a1f",
+   desc:"코너마다 미끄러지듯 드리프트하고 니트로로 치고 나가는 3D 레이싱. 방향키로 운전, Shift 드리프트, 스페이스 니트로. PC 키보드 추천", tags:["혼자서","PC","레이싱","3D","외부 게임"], f:["solo"]},
   {name:"한밤의 간식 도둑", path:"/snack-thief/", icon:"icon-192.png", emoji:"🐟", color:"#ff9a3d",
    desc:"주인이 깨기 전에 간식을 훔쳐 아기 고양이들을 먹이는 귀여운 3D 게임. 부엌과 거실을 누비고, 로봇청소기도 타 보세요", tags:["혼자서","휴대폰","3D"], f:["solo"]},
   {name:"크리스마스 선물 리듬", path:"https://zoro32345-dev.github.io/xmas-rhythm/", icon:"img/mascot.webp", emoji:"🎁", color:"#e5354b",
@@ -118,13 +120,13 @@ function render(filter){
   GAMES.filter(g => filter==='all' || g.f.includes(filter)).forEach(g => {
     const a = document.createElement('a');
     a.className = 'card'; a.href = g.path; a.style.setProperty('--accent', g.color);
-    a.innerHTML = `<div class="ico"><img alt="" src="${g.path}${g.icon}"></div>
+    a.innerHTML = `<div class="ico">${g.icon ? `<img alt="" src="${g.path}${g.icon}">` : g.emoji}</div>
       <div class="info"><h2></h2><p></p><div class="tags">${g.tags.map(t=>`<span class="tag">${t}</span>`).join('')}</div></div>
       <div class="play">▶</div>`;
     a.querySelector('h2').textContent = g.name;
     a.querySelector('p').textContent = g.desc;
     const img = a.querySelector('img');
-    img.onerror = () => { img.parentNode.textContent = g.emoji; };
+    if(img) img.onerror = () => { img.parentNode.textContent = g.emoji; };
     grid.appendChild(a);
   });
 }
