@@ -190,7 +190,7 @@ const isTouch=matchMedia('(pointer:coarse)').matches||('ontouchstart' in window&
 const store=(()=>{try{return JSON.parse(localStorage.haemudo||'{}')}catch(e){return{}}})();
 const save=()=>{try{localStorage.haemudo=JSON.stringify(store)}catch(e){}};
 store.diff=store.diff||'보통';store.sens=store.sens||3;store.qual=store.qual||(isTouch?'가볍게':'선명하게');if(store.snd===undefined)store.snd=1;
-const renderer=new THREE.WebGLRenderer({canvas:$('gl'),antialias:true,powerPreference:'high-performance'});
+let noGL=false;const renderer=(()=>{try{return new THREE.WebGLRenderer({canvas:$('gl'),antialias:true,powerPreference:'high-performance'})}catch(e){noGL=true;return{shadowMap:{},setPixelRatio(){},setSize(){},render(){}}}})();
 renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.18;
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 const scene=new THREE.Scene(), cam=new THREE.PerspectiveCamera(68,1,.1,1500);
@@ -905,5 +905,5 @@ function netBoot(){if(/github\.io$/.test(location.hostname))$('hub').hidden=fals
 window.__omGame={getState:()=>({phase:G.mode=='title'?'ready':G.over?(G.win?'win':'loss'):'playing',result:G.over?G.rank:null,players:{'player-1':{x:G.me?G.me.x:0,y:G.me?G.me.y:0,z:G.me?G.me.z:0,hp:G.me?G.me.hp:0}}}),getStats:()=>({entities:G.actors.length+items.length,tick:floor(G.t*60),fps}),
   sendAction:a=>{if(a=='restart')startGame();if(a=='lose'&&G.me)hurt(G.me,999,null,'해무');if(a=='win'&&G.me)for(const b of G.actors)if(!b.isP&&b.alive)hurt(b,999,null,'해무')},
   runSelfTests:()=>({'전리품이 있다':{pass:lootPts.length>120},'문 앞이 비어 있다':{pass:buildings.every(b=>b.doors.every(d=>freeAt(d.ox,d.oz,.3)))},'모든 총에 탄이 맞는다':{pass:Object.values(GUNS).every(g=>AMMO[g.ammo])}}),gh:groundH,G,Z,view,inp,tick,draw,items,CFG,buildings,startGame,get net(){return net},advance,netTick,netOpen,hostStart,view,hurt,addItem};
-setTouch(isTouch);applyQual();$('load').remove();show('title');netBoot();requestAnimationFrame(frame);
+setTouch(isTouch);applyQual();$('load').remove();show('title');netBoot();if(noGL)$('keys').textContent='이 브라우저에서는 3D 화면을 켤 수 없어요. 크롬이나 삼성 인터넷, 사파리에서 열어 주세요.';requestAnimationFrame(frame);
 </script></body></html>
