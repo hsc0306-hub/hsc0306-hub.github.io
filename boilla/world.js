@@ -138,18 +138,6 @@ class Pin{constructor(el,dy){this.el=el;this.dy=dy||0;this.on=false;el.classList
  put(){if(!this.ll||!mapOk)return;const p=map.project(this.ll);this.el.style.transform=`translate3d(${p.x.toFixed(1)}px,${(p.y+this.dy).toFixed(1)}px,0)`;const z=Math.round(p.y);if(Math.abs(z-(this.z||0))>6){this.z=z;this.el.style.zIndex=Math.max(1,z)}}}
 let camF=-1,frN=0;function placeAll(){camF=frN;for(const m of MK)m.put()}
 /* ---- 머리카락 친구들 ---- */
-const HAIR=[['상투','<path d="M13 38c0-15 8-22 19-22s19 7 19 22c-6-9-12-11-19-11s-13 2-19 11z"/><path d="M27 17c-6-9 0-15 5-15s11 6 5 15z"/><path d="M25 16h14v4H25z" fill="#f2562b"/>'],
-['사과머리','<path d="M12 40c-1-16 8-23 20-23s21 7 20 23c-5-7-9-10-20-10s-15 3-20 10z"/><path d="M32 18C24 14 22 6 27 1c1 6 3 6 5 1 2 5 4 5 6 0 4 5 1 13-6 16z"/><circle cx="32" cy="18" r="3.4" fill="#ff8fb0"/>'],
-['뽀글이','<g><circle cx="16" cy="32" r="8"/><circle cx="20" cy="21" r="9"/><circle cx="32" cy="16" r="10"/><circle cx="44" cy="21" r="9"/><circle cx="48" cy="32" r="8"/></g>'],
-['댕기','<path d="M12 42c-2-17 8-25 20-25s22 8 20 25c-4-9-10-14-20-14s-16 5-20 14z"/><path d="M49 34c9 6 8 18 5 27l-6-3c3-8 2-16-3-19z"/><path d="M47 57l9 4-3 10-4-4-5 2z" fill="#f2562b"/>'],
-['새싹','<path d="M31 24V10h3v14z"/><path d="M32 12C22 13 20 4 20 4s11-3 12 8zM33 12c10 1 12-8 12-8s-11-3-12 8z" fill="#46b56a"/>'],
-['삐죽이','<path d="M11 41L9 25l9 4 0-14 9 8 5-17 6 17 9-8 0 14 9-4-3 16c-5-8-10-11-20-11s-17 3-22 11z"/>'],
-['바가지','<path d="M10 40c-2-17 9-25 22-25s24 8 22 25l-3 1V36H13v5z"/>'],
-['양갈래','<path d="M12 40c-1-16 9-23 20-23s21 7 20 23c-5-9-11-12-20-12s-15 3-20 12z"/><path d="M12 32C2 30 0 42 4 50c4-3 9-8 9-16zM52 32c10-2 12 10 8 18-4-3-9-8-9-16z"/><circle cx="12" cy="33" r="3" fill="#ffd23f"/><circle cx="52" cy="33" r="3" fill="#ffd23f"/>']];
-const HC=['#241a35','#3b2320','#5a2d1f','#241a35','#241a35','#73371c','#2b2140','#3b2320'];
-const hair=(h,o)=>`<g fill="${HC[h]}" stroke="${o||'#fff3d6'}" stroke-width="1.6" stroke-linejoin="round">${HAIR[h][1]}</g>`;
-function face(h,r,g){h=clamp(h|0,0,7);if(g)return `<svg viewBox="0 0 64 74">${hair(h,'#fff')}<path d="M10 44c8 5 36 5 44 0" stroke="#fff" stroke-width="2" stroke-dasharray="4 4" fill="none"/></svg>`;
- return `<svg viewBox="0 0 64 74"><path d="M18 58c2-5 26-5 28 0l4 14H14z" fill="${r=='S'?'#c23a12':r=='D'?'#12a58a':'#8d7fc4'}" stroke="#fff3d6" stroke-width="1.6"/><circle cx="32" cy="42" r="20" fill="#ffd9b0" stroke="#fff3d6" stroke-width="1.6"/>${hair(h)}${r=='S'?'<path d="M12 36c10 3 30 3 40 0v6c-10 3-30 3-40 0z" fill="#f2562b"/><path d="M18 45l9 4M46 45l-9 4" stroke="#241a35" stroke-width="2.6" stroke-linecap="round"/><circle cx="24" cy="51" r="2.6" fill="#241a35"/><circle cx="40" cy="51" r="2.6" fill="#241a35"/><path d="M27 57l3-2 3 2 3-2" stroke="#241a35" stroke-width="2" fill="none"/>':'<circle cx="24" cy="45" r="3" fill="#241a35"/><circle cx="40" cy="45" r="3" fill="#241a35"/><circle cx="25" cy="44" r="1" fill="#fff"/><circle cx="41" cy="44" r="1" fill="#fff"/><circle cx="18" cy="51" r="3" fill="#ff9d80"/><circle cx="46" cy="51" r="3" fill="#ff9d80"/><path d="M29 52q3 3 6 0" stroke="#241a35" stroke-width="2" fill="none" stroke-linecap="round"/>'}</svg>`}
 const ICO={
  cap:'<path d="M8 32c2-16 10-22 16-22s14 6 16 22z" fill="#5a3fa0"/><path d="M4 32h40v6H4z" fill="#241a35"/><path d="M14 14L9 3l10 7zM34 14l5-11-10 7z" fill="#ffd23f"/>',
  doll:'<path d="M24 4v40M8 18h32" stroke="#d99b3a" stroke-width="7" stroke-linecap="round"/><circle cx="24" cy="10" r="8" fill="#ebb75c"/><path d="M14 44l10-14 10 14" fill="none" stroke="#d99b3a" stroke-width="6"/><path d="M17 26h14" stroke="#c23a12" stroke-width="4"/>',
