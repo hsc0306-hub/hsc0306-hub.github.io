@@ -810,7 +810,7 @@ function netTick(){const n=net;if(!n)return;const t=ms(),run=G.net&&G.mode=='pla
   if(t-n.at<(run?SNAP:n.out.length?300:900)-8)return;n.at=t;
   if(n.host){const dead=n.ps.filter(p=>t-p.seen>(document.hidden?30000:13000));for(const p of dead)gone(p);
     let m=n.q0+n.out.length;for(const p of n.ps)if(p.id!==n.id&&p.ak!=null)m=min(m,p.ak);if(m>n.q0){n.out.splice(0,m-n.q0);n.q0=m}
-    const o={k:'h',mode:n.mode,diff:store.diff,play:n.play,mid:n.mid,ps:n.ps.map(p=>[p.id,p.n,p.c]),ak:Object.fromEntries(n.ps.map(p=>[p.id,p.ex])),q0:n.q0,e:n.out};
+    const o={k:'h',mode:n.mode,diff:store.diff,play:n.play,mid:n.mid,ps:n.ps.map(p=>[p.id,p.n,p.c]),ak:Object.fromEntries(n.ps.map(p=>[p.id,p.ex])),bs:Object.fromEntries(n.ps.map(p=>[p.id,p.bs||0])),q0:n.q0,e:n.out};
     if(run){const h={};for(const a of G.actors)if(a.human)h[a.i]=[r1(a.hp),a.armor?a.armor.lv:0,a.armor?r1(a.armor.dur):0,a.helm?a.helm.lv:0,a.helm?r1(a.helm.dur):0,a.kills,Math.round(a.dmg),r1(a.down)];
       o.w={t:r2(G.t),al:G.alive,z:[r2(Z.x),r2(Z.z),r2(Z.r),r2(Z.nx),r2(Z.nz),r2(Z.nr),Z.st,r1(Z.t),Z.i],a:G.actors.map(a=>{if(!a.alive)return 0;const g=gunOf(a);return a.air=='ship'?1:[...body(a),g?GID.indexOf(g.id):-1,(a.helm?a.helm.lv:0)*4+(a.armor?a.armor.lv:0)]}),h,c:G.cars.map(c=>[r2(c.x),r2(c.z),r2(c.yaw%(2*PI)),r1(c.v),r1(c.hp),c.drv?c.drv.i:-1]),f:n.sh}}
     send(o);n.sh=[]}
@@ -823,15 +823,15 @@ function lost(m){const n=net;if(!n)return;netLeave();G.net=false;G.mode='title';
 /* 받기 */
 function recv(m){const n=net;if(!m||typeof m!='object'||typeof m.f!='string')return;const t=ms();
   if(m.k=='bye'){if(n.host){const p=n.ps.find(p=>p.id===m.f);if(p&&p.id!==n.id)gone(p)}else if(m.f===n.hid)lost('방장이 방을 닫았어요.');return}
-  if(n.host){if(m.k!='c')return;let p=n.ps.find(p=>p.id===m.f);if(!p){if(n.ps.length>=NMAX)return;p={id:m.f.slice(0,12),n:'',c:[0,1,2,3].find(c=>!n.ps.some(q=>q.c==c))||0,ak:null,ex:0};n.ps.push(p);n.at=0}
-    p.seen=t;p.n=String(m.n||'친구').slice(0,8);if(num(m.a))p.ak=m.a;if(!Array.isArray(m.e))return;const a=G.net&&!G.fin?G.actors.find(a=>a.hu===p.id):null;
+  if(n.host){if(m.k!='c')return;let p=n.ps.find(p=>p.id===m.f);if(!p){if(n.ps.length>=NMAX)return;p={id:m.f.slice(0,12),n:'',c:[0,1,2,3].find(c=>!n.ps.some(q=>q.c==c))||0,ak:n.q0+n.out.length,ex:0};p.bs=p.ak;n.ps.push(p);n.at=0}
+    p.seen=t;p.n=String(m.n||'친구').slice(0,8);if(num(m.a))p.ak=max(p.ak,m.a);if(!Array.isArray(m.e))return;const a=G.net&&!G.fin?G.actors.find(a=>a.hu===p.id):null;
     if(a&&a.alive&&m.m===n.mid&&Array.isArray(m.p)&&m.p.length==6&&m.p.every(num)){pose(a,m.p,t);if(Array.isArray(m.i)){const i=m.i;a.cur=i[0]?1:0;a.guns=[0,1].map(k=>{const g=i[1]&&i[1][k];return g&&GUNS[g[0]]?{id:g[0],n:g[1]|0}:null});a.band=i[2]|0;a.med=i[3]|0;a.drink=i[4]|0;a.nade=i[5]|0}
       if(a.car&&Array.isArray(m.c)&&m.c.every(num)&&G.cars[m.c[0]]===a.car){const c=a.car;c.nx=m.c[1];c.nz=m.c[2];c.ny=m.c[3];c.v=m.c[4]}
       if(Array.isArray(m.s))for(const s of m.s.slice(0,30))if(GID[s[1]]&&s.every(num)){visShot(a,GID[s[1]],...s.slice(2));s[0]=a.i;n.sh.push(s)}}
     for(let k=0;k<m.e.length;k++){const s=m.q0+k;if(s!==p.ex)continue;p.ex++;if(a)try{fromC(a,m.e[k])}catch(e){console.warn(e)}}return}
   if(m.k!='h'||n.hid&&m.f!==n.hid||!Array.isArray(m.ps))return;if(!n.hid){n.hid=m.f}n.seen=t;n.mode=m.mode=='duel'?'duel':'team';n.play=m.play;n.ps=m.ps.slice(0,NMAX).map(p=>({id:p[0],n:String(p[1]).slice(0,8),c:p[2]|0}));n.hd=m.diff;
   const ak=m.ak&&m.ak[n.id];if(num(ak)&&ak>n.q0){n.out.splice(0,ak-n.q0);n.q0=ak}
-  if(n.ex==null)n.ex=m.q0+m.e.length;for(let k=0;k<m.e.length;k++)if(m.q0+k===n.ex){n.ex++;try{fromH(m.e[k],m)}catch(e){console.warn(e)}}
+  if(n.ex==null&&m.bs&&num(m.bs[n.id]))n.ex=m.bs[n.id];for(let k=0;k<m.e.length;k++)if(m.q0+k===n.ex){n.ex++;try{fromH(m.e[k],m)}catch(e){console.warn(e)}}
   if(m.w&&G.cl&&G.net&&!G.fin&&n.mid===m.mid)snap(m.w,t);if(!$('lobby').hidden)drawLobby()}
 function pose(a,p,t){const dt=clamp((t-(a.at||t-SNAP))/1000,.05,.5),f=p[5],far=a.at==null||hypot(p[0]-a.x,p[2]-a.z)>16||abs(p[1]-a.y)>25;a.sx=far?0:(p[0]-a.nx)/dt;a.sy=far?0:(p[1]-a.ny)/dt;a.sz=far?0:(p[2]-a.nz)/dt;a.at=t;a.nt=0;[a.nx,a.ny,a.nz,a.nyaw,a.npit]=p;if(far){a.x=a.nx;a.y=a.ny;a.z=a.nz;a.yaw=a.nyaw}
   a.crouch=!!(f&1);a.air=f&8?'ship':f&2?'fall':f&4?'kite':null;a.use=f&16?(a.use||{k:'x',t:0,T:1}):null;a.rel=f&32?.9:0;a.spr=!!(f&128);a.ground=!!(f&256);a.inCar=!!(f&512)}
@@ -869,7 +869,7 @@ function snap(w,t){const p=G.me;const dt=w.t-G.t;G.t=abs(dt)>1?w.t:G.t+dt*.15;G.
   w.c.forEach((s,k)=>{const c=G.cars[k];if(!c)return;c.hp=s[4];const D=G.actors[s[5]]||null;if(D===p){if(p.car!==c&&G.t-(p.exitT||-9)>1.5&&p.alive)getIn(p,c);return}if(p.car===c&&G.t-(c.inT||0)>2)p.car=null;if(c.drv&&c.drv!==D&&c.drv!==p)c.drv.car=null;c.drv=D;if(D)D.car=c;if(c.nx==null||hypot(s[0]-c.x,s[1]-c.z)>15){c.x=s[0];c.z=s[1];c.yaw=s[2]}c.nx=s[0];c.nz=s[1];c.ny=s[2];c.v=s[3];if(!D){c.x=s[0];c.z=s[1];c.yaw=s[2];poseCar(c)}});
   for(const s of w.f){const a=G.actors[s[0]];if(a&&!a.isP&&GID[s[1]])visShot(a,GID[s[1]],...s.slice(2))}}
 /* 시작과 끝 */
-function hostStart(){const n=net;if(!n||!n.host)return;SND.init();n.mid++;n.play=1;n.sh=[];const ps=n.ps.filter(p=>p.id===n.id||p.ak!=null).map(p=>({id:p.id,n:p.n,c:p.c}));G.net=false;newMatch({ps,mode:n.mode,me:n.id});G.net=true;
+function hostStart(){const n=net;if(!n||!n.host)return;SND.init();n.mid++;n.play=1;n.sh=[];const ps=n.ps.map(p=>({id:p.id,n:p.n,c:p.c}));G.net=false;newMatch({ps,mode:n.mode,me:n.id});G.net=true;
   n.out.push(['start',{mid:n.mid,mode:n.mode,ps,names:G.names.slice(0,CFG.bots),ship:G.ship,items:items.map(pack),cars:G.cars.map(c=>[r2(c.x),r2(c.z),r2(c.yaw)])}]);n.at=0;enter()}
 function netOver(){if(net&&net.host)net.play=0}
 function toRoom(){G.mode='title';$('hud').hidden=true;SND.engine(false,0);show('lobby');drawLobby()}
