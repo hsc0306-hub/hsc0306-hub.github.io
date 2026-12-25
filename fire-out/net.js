@@ -112,3 +112,4 @@ $('lshare').onclick=async()=>{const url=location.origin+location.pathname+'?room
 addEventListener('pagehide',()=>{if(net){saveMe();if(isHost()&&net.list.length>1)hand();send({k:'bye'})}});
 document.addEventListener('visibilitychange',()=>{const n=net;if(!n)return;if(document.hidden){if(isHost()&&n.st=='play'&&n.list.length>1)hand()}else{const t0=now();for(const p of n.list)n.seen[p.id]=t0;if(!n.ok&&!n.re)netConn();else if(isHost())room();else hi()}});
 {const c=(new URLSearchParams(location.search).get('room')||'').replace(/\D/g,'');if(c.length==5&&ONLINE){openLobby();$('lin').value=c;$('lmsg').textContent='초대받은 방이에요. 이름을 적고 들어가기를 누르세요.'}}
+if(/github\.io$/.test(location.hostname))$('hub').hidden=false;

@@ -21,7 +21,7 @@ const KEY='fire-out-save-v1',BEST='fire-out-best';
 
 /* ───── 화면 준비 ───── */
 const cv=$('view');
-const ren=new T.WebGLRenderer({canvas:cv,antialias:true,powerPreference:'high-performance'});
+let ren;try{ren=new T.WebGLRenderer({canvas:cv,antialias:true,powerPreference:'high-performance'})}catch(e){$('no3d').hidden=false;ren={shadowMap:{},info:{render:{}},render(){},setSize(){},setPixelRatio(){}}} // 3D를 못 켜면 안내만
 ren.shadowMap.enabled=true;ren.shadowMap.type=T.PCFSoftShadowMap;
 ren.toneMapping=T.ACESFilmicToneMapping;ren.toneMappingExposure=1.15;
 const scene=new T.Scene();scene.fog=new T.Fog(0x0d1830,8,40);
