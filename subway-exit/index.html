@@ -69,7 +69,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 <div id="fade"></div>
 <div class="scr" id="title"><a class="home" href="/">← 오락실</a><div class="sign">
  <h1>이상하면 돌아서</h1>
- <p>막차가 끊긴 달맞이역. 통로가 끝없이 되풀이됩니다. 여덟 번 연속 맞히면 8번 출구가 열립니다.</p>
+ <p>막차가 끊긴 수원역. 통로가 끝없이 되풀이됩니다. 여덟 번 연속 맞히면 8번 출구가 열립니다.</p>
  <div class="rule"><div><b>이상하다</b>즉시 뒤로 돌아간다</div><div><b>멀쩡하다</b>앞으로 계속 간다</div></div>
  <button class="go" id="start">통로로 들어가기</button>
  <button class="go2" id="bCo">친구랑 같이 탈출하기</button>
@@ -219,7 +219,7 @@ function drawExit(g,w,h,n,odd){g.fillStyle='#ffc91f';g.fillRect(0,0,w,h);
 const exitT=cv(1024,256,(g,w,h)=>drawExit(g,w,h,0));
 const signG=new T.Group();G.add(signG);signG.position.set(0,2.42,-5.4);
 box(2.5,.66,.12,dark,0,0,0,signG);add(plane(2.4,.6),mat({map:exitT,emit:.75}),0,0,.065,0,signG);
-const backT=cv(1024,256,(g,w,h)=>{g.fillStyle='#f4f1e6';g.fillRect(0,0,w,h);g.fillStyle='#d4502a';g.fillRect(0,h-44,w,44);tx(g,'달맞이역',w/2,104,112,'#17181a','900')});
+const backT=cv(1024,256,(g,w,h)=>{g.fillStyle='#f4f1e6';g.fillRect(0,0,w,h);g.fillStyle='#d4502a';g.fillRect(0,h-44,w,44);tx(g,'수원역',w/2,104,112,'#17181a','900')});
 add(plane(2.4,.6),mat({map:backT,emit:.7}),0,0,-.065,PI,signG);
 for(const x of[-1,1])box(.03,.4,.03,steelD,x,.5,0,signG);
 // 시계
@@ -228,7 +228,7 @@ const clockG=new T.Group();G.add(clockG);clockG.position.set(0,2.5,-18);box(1.1,
 add(plane(1,.31),mat({map:clockT,emit:1}),0,0,.075,0,clockG);add(plane(1,.31),mat({map:clockT,emit:1}),0,0,-.075,PI,clockG);box(.03,.3,.03,steelD,0,.33,0,clockG);
 // 안내문
 const noteT=cv(640,860,(g,w,h)=>{g.fillStyle='#f7f5ee';g.fillRect(0,0,w,h);g.fillStyle='#d4502a';g.fillRect(0,0,w,150);tx(g,'이용객 안내',w/2,80,72,'#fff','900');
- const s=['이상한 것을 보면','바로 돌아가십시오.','','이상한 것이 없으면','돌아가지 마십시오.','','8번 출구로','나가십시오.'];s.forEach((t,i)=>tx(g,t,w/2,232+i*70,50,'#17181a',i%3==1?'900':'600'));tx(g,'달맞이역장',w/2,815,34,'#6b675c','600')});
+ const s=['이상한 것을 보면','바로 돌아가십시오.','','이상한 것이 없으면','돌아가지 마십시오.','','8번 출구로','나가십시오.'];s.forEach((t,i)=>tx(g,t,w/2,232+i*70,50,'#17181a',i%3==1?'900':'600'));tx(g,'수원역장',w/2,815,34,'#6b675c','600')});
 function framed(t,w,h,x,y,z,ry,emit=.35){const g=new T.Group();g.position.set(x,y,z);g.rotation.y=ry;G.add(g);box(w+.1,h+.1,.06,steelD,0,0,.02,g);const m=mat({map:t,emit});const f=add(plane(w,h),m,0,0,.055,0,g);
  const r=new T.Mesh(plane(w,h),m);r.scale.y=-1;r.position.set(0,-2*y,.055);g.add(r);g.userData={f,m,r};return g}
 framed(noteT,.9,1.2,1.97,1.55,-7,-PI/2);
