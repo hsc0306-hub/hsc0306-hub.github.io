@@ -206,7 +206,7 @@ function frame(){requestAnimationFrame(frame);const t=now(),dt=Math.min(.1,(t-lf
  if(view=='home'&&mapOk){map.jumpTo({center:C,bearing:(map.getBearing()+dt*2.2),zoom:map.getZoom(),pitch:58});return}
  if(!S||!mapOk&&view!='play')return;
  if(view=='play'&&S.ph!='load'){if(!isHost()&&S.ph!='end')soft(dt);moveMe(dt);drawMk(dt);drawZone(S.z);arrows();
-  if(follow&&S.ph!='ready'){const k=1-Math.exp(-7*dt);cam.x+=(me.x-cam.x)*k;cam.y+=(me.y-cam.y)*k;if(!gps())map.jumpTo({center:LL(cam.x,cam.y+9),zoom:lerp(map.getZoom(),zS(),k*.5),pitch:lerp(map.getPitch(),52,k*.5),bearing:0});else if(!map.isMoving()&&hyp(me.x-cam.gx||0,me.y-cam.gy||0)>4){cam.gx=me.x;cam.gy=me.y;map.easeTo({center:LL(me.x,me.y),duration:700})}}
+  if(!mapOk);else if(follow&&S.ph!='ready'){const k=1-Math.exp(-7*dt);cam.x+=(me.x-cam.x)*k;cam.y+=(me.y-cam.y)*k;if(!gps())map.jumpTo({center:LL(cam.x,cam.y+9),zoom:lerp(map.getZoom(),zS(),k*.5),pitch:lerp(map.getPitch(),52,k*.5),bearing:0});else if(!map.isMoving()&&hyp(me.x-cam.gx||0,me.y-cam.gy||0)>4){cam.gx=me.x;cam.gy=me.y;map.easeTo({center:LL(me.x,me.y),duration:700})}}
   else if(S.ph=='ready'){cam.x=me.x;cam.y=me.y}
   smp-=dt;if(smp<=0&&playing()){smp=gps()?3:.8;for(const i in S.p){const p=S.p[i];if(p.out||p.wait)continue;const r=i===MYID?me:p;(T[i]=T[i]||[]).push([+(tot()-0),+r.x.toFixed(1),+r.y.toFixed(1)])}if(S.cfg.w=='snow'&&!gps())foot()}
   heart(dt);hudT-=dt;if(hudT<=0){hudT=.1;hud()}}
