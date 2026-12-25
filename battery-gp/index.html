@@ -23,6 +23,7 @@ button:focus-visible{outline:3px solid var(--b);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style></head><body>
 <canvas id="c"></canvas>
+<p id="no3d" hidden style="position:fixed;left:50%;top:76px;transform:translateX(-50%);width:min(420px,88vw);margin:0;padding:12px 16px;background:#e2322b;color:#fff;font-weight:800;border-radius:6px;z-index:9;pointer-events:none">이 브라우저에서는 3D 화면을 켤 수 없습니다. 크롬이나 사파리에서 열어 주세요.</p>
 
 <style>
 #title{display:flex;align-items:flex-end}
@@ -191,7 +192,9 @@ const store=()=>{try{localStorage.setItem('battery-gp',JSON.stringify(save))}cat
 
 /* ───────── 그리기 준비 ───────── */
 const coarse=matchMedia('(pointer:coarse)').matches;
-const R=new T.WebGLRenderer({canvas:$('c'),antialias:true,powerPreference:'high-performance'});
+let R,no3d=false;
+try{R=new T.WebGLRenderer({canvas:$('c'),antialias:true,powerPreference:'high-performance'})}
+catch(e){/* 3D를 켤 수 없는 브라우저: 멈추지 않고 안내만 띄운다 */no3d=true;$('no3d').hidden=false;R={shadowMap:{},info:{render:{}},setPixelRatio(){},setSize(){},render(){},setAnimationLoop(f){const g=t=>{f(t);requestAnimationFrame(g)};if(f)requestAnimationFrame(g)}}}
 R.toneMapping=T.ACESFilmicToneMapping;R.shadowMap.enabled=true;R.shadowMap.type=T.PCFSoftShadowMap;
 const scene=new T.Scene(),cam=new T.PerspectiveCamera(62,1,.1,700);
 let pr=min(devicePixelRatio||1,coarse?1.6:2);
@@ -199,7 +202,7 @@ function size(){R.setPixelRatio(pr);R.setSize(innerWidth,innerHeight,false);cam.
 addEventListener('resize',size);size();
 {const s=new T.Scene();s.background=new T.Color(0x8a97a8);const add=(x,y,z,w,h,d,c,i)=>{const m=new T.Mesh(new T.BoxGeometry(w,h,d),new T.MeshBasicMaterial({color:new T.Color(c).multiplyScalar(i)}));m.position.set(x,y,z);s.add(m)};
  add(0,12,0,14,.5,6,0xffffff,7);add(-12,4,0,.5,7,12,0xfff0d0,3);add(12,3,3,.5,4,9,0xd0e4ff,2);add(0,-8,0,40,.5,40,0x5a4a3a,1);
- const g=new T.PMREMGenerator(R);scene.environment=g.fromScene(s,.03).texture}
+ if(!no3d){const g=new T.PMREMGenerator(R);scene.environment=g.fromScene(s,.03).texture}}
 const hemi=new T.HemisphereLight(),sun=new T.DirectionalLight();sun.castShadow=true;
 sun.shadow.mapSize.set(coarse?1024:2048,coarse?1024:2048);Object.assign(sun.shadow.camera,{left:-46,right:46,top:46,bottom:-46,near:1,far:220});sun.shadow.bias=-.0006;sun.shadow.normalBias=.06;
 const lamp=new T.SpotLight(0xfff0c8,0,60,.5,.6,1.1);scene.add(hemi,sun,sun.target,lamp,lamp.target);
