@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>깍두기 빙고</title>
+<meta name="description" content="초대코드로 최대 12명이 함께하는 빙고. 숫자, 동물, 음식, 직접 적은 낱말, 주제 빙고까지.">
+<meta property="og:title" content="깍두기 빙고 한 판 하자!">
+<meta property="og:description" content="링크를 누르고 이름만 적으면 바로 들어올 수 있어요.">
+<meta property="og:image" content="https://hsc0306-hub.github.io/bingo/icon-512.png">
+<meta name="theme-color" content="#24493c">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Gaegu:wght@700&family=Jua&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css?v=1">
+</head>
+<body data-view="home">
+<div id="app">
+
+<section class="view home" id="v-home">
+  <a class="back" href="/">← 오락실</a>
+  <div class="chalk hero"><h1 aria-label="깍두기 빙고"><span>깍</span><span>두</span><span>기</span><i></i><span>빙</span><span>고</span></h1><p>공책 한 장이면 다 같이 한 판</p></div>
+  <div class="page">
+    <div id="invite" class="invite" hidden></div>
+    <label class="fld"><span>내 이름</span><input id="nick" maxlength="8" placeholder="이름을 적어요" autocomplete="off" enterkeyhint="done"></label>
+    <button class="btn red big" id="bCreate">방 만들기</button>
+    <form class="joinrow" id="fJoin"><input id="codeIn" inputmode="numeric" maxlength="5" placeholder="초대코드 5자리" aria-label="초대코드 5자리" autocomplete="off"><button class="btn" id="bJoin">들어가기</button></form>
+    <button class="btn line" id="bSolo">혼자서 컴퓨터와 하기</button>
+    <details class="how"><summary>어떻게 해요?</summary><ul>
+      <li>칸을 내 마음대로 배치하고 <b>준비 완료</b>를 눌러요.</li>
+      <li><b>돌아가며 부르기</b>는 내 차례에 지울 칸을 골라요. 같은 칸이 있으면 모두 지워져요.</li>
+      <li><b>자동 추첨</b>은 칠판에 나온 것을 내 공책에서 찾아 직접 눌러 지워요.</li>
+      <li>정한 줄 수를 채우면 <b>빙고!</b> 버튼을 가장 먼저 누른 사람이 1등이에요.</li>
+      <li><b>주제 빙고</b>는 주제에 맞는 낱말을 각자 적어서 해요.</li></ul></details>
+  </div>
+</section>
+
+<section class="view lobby" id="v-lobby">
+  <div class="chalk top">
+    <button class="x" data-leave aria-label="나가기">나가기</button>
+    <div id="codeBox"><small>초대코드</small><strong id="codeOut"></strong><button class="btn yellow" id="bShare">초대 링크 보내기</button></div>
+    <div id="soloBox"><strong class="solo">컴퓨터와 한 판</strong></div>
+  </div>
+  <div class="page">
+    <h2>같이 할 사람 <em id="pCount"></em></h2>
+    <div class="plist" id="plist"></div>
+    <div id="opts">
+      <h2>무엇으로 할까요?</h2><div class="chips" data-o="theme"></div>
+      <div id="rangeBox"><h3>숫자 범위</h3><div class="chips" data-o="range"></div></div>
+      <div id="wordBox"><h3>낱말 넣기 <em id="wCount"></em></h3>
+        <textarea id="words" rows="4" placeholder="쉼표나 줄바꿈으로 나눠 적어요&#10;예) 사과, 바나나, 포도"></textarea>
+        <div class="packs" id="wPacks"></div><p class="wview" id="wView"></p></div>
+      <div id="topicBox"><h3>주제</h3><input id="topic" maxlength="10" placeholder="예) 우리 반 친구 이름"><div class="packs" id="tPacks"></div><p class="hint">시작하면 각자 주제에 맞는 낱말을 적어요.</p></div>
+      <div class="two"><div><h3>칸</h3><div class="chips" data-o="size"></div></div><div><h3>몇 줄이면 빙고?</h3><div class="chips" data-o="goal"></div></div></div>
+      <h3>부르는 방법</h3><div class="chips" data-o="mode"></div>
+      <h3 id="secT"></h3><div class="chips" data-o="sec"></div>
+    </div>
+  </div>
+  <div class="dock"><p id="startMsg"></p><button class="btn red big" id="bStart">시작하기</button></div>
+</section>
+
+<section class="view game" id="v-game">
+  <div class="chalk call" id="callBoard">
+    <button class="x" data-leave>나가기</button>
+    <div class="tools"><button id="bVoice" aria-label="읽어 주기"></button><button id="bSnd" aria-label="소리"></button></div>
+    <div class="now" id="now" aria-live="polite"></div>
+    <div class="who" id="who"></div>
+    <div class="bar"><i id="bar"></i></div>
+  </div>
+  <div class="rivals" id="rivals"></div>
+  <div class="sheet" id="sheet"><div class="grid" id="grid"></div><svg id="strike" viewBox="0 0 100 100" aria-hidden="true"></svg></div>
+  <div class="under">
+    <div id="fillBar">
+      <form id="fWord"><input id="wordIn" maxlength="60" autocomplete="off" enterkeyhint="next"><button class="btn">적기</button></form>
+      <p id="fillMsg"></p>
+      <div class="row"><button class="btn" id="bMix">섞기</button><button class="btn red" id="bReady">준비 완료</button></div>
+      <button class="btn line" id="bForce">모두 기다리지 않고 시작</button>
+    </div>
+    <div id="playBar">
+      <button class="hist" id="bHist"></button>
+      <button class="btn red bingo" id="bBingo"></button>
+    </div>
+  </div>
+</section>
+</div>
+
+<div class="veil" id="over" hidden><div class="card" role="dialog" aria-modal="true" aria-labelledby="ovT"><h2 id="ovT"></h2><div id="ovList"></div><div class="row" id="ovBtns"><button class="btn" id="bLobby">설정 바꾸기</button><button class="btn red" id="bAgain">한 판 더</button></div><p id="ovMsg"></p><button class="btn line" data-leave>방 나가기</button></div></div>
+<div class="veil" id="hist" hidden><div class="card" role="dialog" aria-modal="true"><h2>지금까지 부른 것</h2><div id="histList"></div><button class="btn" id="bHistX">닫기</button></div></div>
+<div class="veil" id="ask" hidden><div class="card" role="alertdialog" aria-modal="true"><h2 id="askT"></h2><div class="row"><button class="btn red" id="askNo">계속 하기</button><button class="btn" id="askYes">나가기</button></div></div></div>
+<div id="net" hidden>연결이 끊겼어요. 다시 잇는 중…</div>
+<div id="toast" role="status"></div>
+<div id="fx" aria-hidden="true"></div>
+<script src="engine.js?v=1"></script>
+<script src="game.js?v=1"></script>
+</body>
+</html>
