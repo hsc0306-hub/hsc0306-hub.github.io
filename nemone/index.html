@@ -86,7 +86,8 @@ input[type=text]{width:100%;min-height:46px;border:3px solid var(--line);backgro
 </style>
 <div id="make" hidden><div><h2 id="mT"></h2><div class="dots" id="mD"></div><span id="mS"></span></div><div id="card" hidden></div></div>
 <div id="sheet" hidden><div id="panel" role="dialog" aria-labelledby="pT"><header><h2 id="pT"></h2><button id="pX">닫기</button></header><div id="body"></div></div></div>
-<div id="title"><div><h1>네모네 집</h1><p>사진을 찍으면 블록이 되는 집 꾸미기</p></div><button id="start" class="hot">시작하기</button></div>
+<div id="title"><div><h1>네모네 집</h1><p>사진을 찍으면 블록이 되는 집 꾸미기</p></div><div><p id="tErr" hidden style="background:#1f3a3d;padding:10px 14px;margin-bottom:12px">이 브라우저에서 3D 화면을 켜지 못했어요. 새로고침해 보고, 그래도 안 되면 최신 크롬이나 사파리로 열어 주세요.</p><button id="start" class="hot">시작하기</button><p id="tHub" hidden style="margin-top:14px;font-size:16px"><a href="/" style="color:#fff">오락실로 돌아가기</a></p></div></div>
+<script>window.__ok=0;if(/github\.io$/.test(location.hostname))document.getElementById("tHub").hidden=false;addEventListener("load",()=>setTimeout(()=>{if(!window.__ok){document.getElementById("tErr").hidden=false;document.getElementById("start").hidden=true}},600))</script>
 <style>
 #play{position:fixed;inset:0;pointer-events:none;z-index:3}
 #play .bar{display:flex;gap:10px;align-items:center;padding:10px;color:#fff;font-size:24px;text-shadow:0 3px 0 var(--ink)}
@@ -98,7 +99,7 @@ input[type=text]{width:100%;min-height:46px;border:3px solid var(--line);backgro
 <div id="toast" role="status"></div>
 <input type="file" id="file" accept="image/*" hidden>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="three.min.js"></script>
 <script>
 {
 /* ───────── 설정값 ───────── */
@@ -625,6 +626,7 @@ $('start').onclick=()=>{try{AC=AC||new(window.AudioContext||webkitAudioContext);
 document.addEventListener('visibilitychange',()=>{document.hidden?AC?.suspend():AC?.resume();if(document.hidden){try{if(S.t)localStorage.setItem(KEY,JSON.stringify(S))}catch{}}else daily()});
 load(S);hud();requestAnimationFrame(frame);initCloud();
 
+window.__ok=1;
 /* 검사용 */
 window.__omGame={getState:()=>({phase:$('title').hidden?'playing':'ready',result:null,players:{'player-1':{x:C.x,y:C.z}},S,edit,busy}),getStats:()=>({entities:objs.length,tick}),sendAction:(a,v)=>{if(a==='sky'){S.sky=v;skyT=0}if(a==='wx')S.wx=v;if(a==='finish'){for(const k in S.rooms)S.rooms[k].done=0}if(a==='coins')S.coins+=v;if(a==='cam')Object.assign(C,v);if(a==='relief')return relief(v);if(a==='tpl')return cleanModel(fromTemplate(v[0],v[1]));if(a==='G')return G;if(a==='act')act(v);if(a==='start')startG(...v)},
  runSelfTests:()=>({'상점 모델이 모두 만들어진다':{pass:Object.values(SHOP).every(m=>geo(m).parts.length&&geo(m).h>0)},'잘못된 저장값을 거른다':{pass:!!cleanState({items:[{m:'constructor'}],models:{ux:{boxes:[[1,2,'a']]}}}).rooms.A},'태그가 이스케이프된다':{pass:esc('<b>')==='&#60;b&#62;'}})};
