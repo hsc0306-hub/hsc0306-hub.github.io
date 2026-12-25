@@ -304,5 +304,5 @@ $('hPal').onclick=()=>{audio();SFX.tap();showStage.k='';palSheet()};$('hHow').on
 addEventListener('pagehide',()=>{if(net&&S&&S.ph=='lobby'&&!isHost())send({k:'bye'})});
 addEventListener('error',e=>{if(e.message&&!/ResizeObserver/.test(e.message))(window.__errs=window.__errs||[]).push(e.message+' '+e.lineno)});addEventListener('unhandledrejection',e=>{(window.__errs=window.__errs||[]).push('P '+(e.reason&&e.reason.stack||e.reason))});
 initMap();if(mapOk){map.on('click',e=>{if(view=='room'&&S&&isHost()&&gps()){S.cfg.c=[e.lngLat.lng,e.lngLat.lat];S.cfg.set=true;tS=99;showStage();drawRoom(1);SFX.tap()}});map.on('dragstart',()=>{if(gps())follow=false})}
-home();requestAnimationFrame(frame);if(cleanCode(location.hash.slice(1)).length==6)palSheet();
+home();if(!mapOk&&!QA.has('qa')){for(const i of['hSolo','hPal'])$(i).disabled=true;document.querySelector('#home .sub').textContent='이 브라우저는 3D 지도를 그리지 못해요. 크롬, 사파리, 삼성 인터넷 최신판으로 열어 주세요.'}requestAnimationFrame(frame);if((mapOk||QA.has('qa'))&&cleanCode(location.hash.slice(1)).length==6)palSheet();
 if(QA.has('qa'))window.BL={get S(){return S},me,get G(){return G},hostStep,finish,act,doAct,T,get view(){return view},startRound,setCfg};
