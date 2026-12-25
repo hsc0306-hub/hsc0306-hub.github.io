@@ -388,7 +388,9 @@ function relight(x0,x1,z0,z1){
 /* ───────── 화면 ───────── */
 const canvas=$('c');
 const coarse=matchMedia('(pointer:coarse)').matches;
-const ren=new T.WebGLRenderer({canvas,antialias:!coarse,powerPreference:'high-performance',preserveDrawingBuffer:QA});
+let ren;try{ren=new T.WebGLRenderer({canvas,antialias:!coarse,powerPreference:'high-performance',preserveDrawingBuffer:QA})}catch(e){
+ if(!QA){$('loading').textContent='이 브라우저에서는 3D 화면을 켤 수 없어요. 크롬이나 사파리 최신 버전으로 열어 주세요.';for(const b of['bAdv','bPal','bFree'])$(b).hidden=true;throw e}
+ ren={setPixelRatio(){},setSize(){},clear(){},clearDepth(){},render(sc,c){sc.updateMatrixWorld();c.updateMatrixWorld()},info:{render:{triangles:0}}}} // 시험용: 그림 없이 규칙과 연결만 확인
 ren.outputColorSpace=T.LinearSRGBColorSpace;ren.autoClear=false;
 let PR=Math.min(devicePixelRatio||1,coarse?1.6:2);
 const scene=new T.Scene(),cam=new T.PerspectiveCamera(72,1,.08,420),hands=new T.Scene(),hcam=new T.PerspectiveCamera(60,1,.01,10);
