@@ -1,4 +1,4 @@
-// 성철의 오락실 — 모션 게임 공통 키트
+// G1 오락실 — 모션 게임 공통 키트
 // 카메라, 동작 인식(MediaPipe Pose), 화면 좌표 변환, 효과음/배경음악을 모든 모션 게임이 함께 씁니다.
 
 export const $ = id => document.getElementById(id);
