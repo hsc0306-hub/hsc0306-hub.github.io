@@ -26,7 +26,7 @@ const SPEED={turn:[15,30,60],draw:[4,6,10]};
 const MAXP=12;
 const BOTS=['지우개','몽당이','풀떡이','자몽이','연필깎이'];
 
-const defOpt=()=>({theme:'num',size:5,goal:3,mode:'turn',sec:30,range:2,words:[],topic:'나라'});
+const defOpt=()=>({theme:'num',size:5,goal:3,mode:'turn',sec:30,range:1,words:[],topic:'나라'});
 const newState=(host)=>({e:0,v:1,host,round:0,phase:'lobby',opt:defOpt(),ps:[],turn:null,called:[],dl:0,end:false,rk:0});
 const P=(S,id)=>S.ps.find(p=>p.id===id);
 const cells=S=>S.opt.size*S.opt.size;
@@ -58,7 +58,7 @@ function setOpt(S,o){
   if(o.topic!=null) t.topic=clean(o.topic);
   return b!==JSON.stringify(t);
 }
-function pool(S){ const o=S.opt,c=cells(S);
+function pool(S){ if(S.mat&&S.phase!=='lobby') return S.mat; const o=S.opt,c=cells(S);
   if(o.theme==='num') return Array.from({length:c*o.range},(_,i)=>String(i+1));
   if(o.theme==='animal') return Object.keys(ANIMALS);
   if(o.theme==='food') return Object.keys(FOODS);
@@ -72,7 +72,8 @@ function start(S,r=Math.random){
   if(S.phase!=='lobby'&&S.phase!=='over') return false;
   S.ps=S.ps.filter(p=>!p.gone&&(p.on||p.bot)); if(startErr(S)) { S.phase='lobby'; return true; }
   S.round++; S.phase='fill'; S.called=[]; S.turn=null; S.end=false; S.rk=0; S.dl=0;
-  /* 숫자·동물은 칸 수만큼만 뽑아 모두 같은 재료를 쓰면 부를 때마다 다 같이 지운다. 재료가 더 많으면 판마다 달라진다. */
+  /* 재료가 너무 많으면 서로 겹치는 칸이 없어 심심하다. 판마다 칸 수의 1.5배만 추려 다 같이 쓴다 (숫자는 고른 범위 그대로). */
+  S.mat=null; S.mat=S.opt.theme==='num'?pool(S):shuffle(pool(S),r).slice(0,Math.ceil(cells(S)*1.5));
   for(const p of S.ps){ p.m=0; p.r=0; p.at=0; p.rdy=p.bot; p.b=S.opt.theme==='topic'?null:deal(S,r); }
   return true;
 }
