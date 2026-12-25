@@ -97,7 +97,17 @@ input[type=text]{width:100%;min-height:46px;border:3px solid var(--line);backgro
 </style>
 <div id="play" hidden><div class="bar"><span id="gH"></span><span id="gS"></span><span id="gT"></span><button id="gQ">그만</button></div><div id="gN"></div></div>
 <div id="toast" role="status"></div>
-<input type="file" id="file" accept="image/*" hidden>
+<style>
+#cam{position:fixed;inset:0;z-index:8;background:#10201f;color:#fff}
+#cam video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#cam video.me{transform:scaleX(-1)}
+#cam .fr{position:absolute;left:50%;top:44%;width:min(76vw,56vh);aspect-ratio:1;transform:translate(-50%,-50%);border:4px dashed #fff;box-shadow:0 0 0 200vmax #10201f66;pointer-events:none}
+#cam p{position:absolute;left:0;right:0;top:0;margin:0;padding:18px 16px;text-align:center;font-size:17px;text-shadow:0 2px 0 #10201f}
+#cam .bt{position:absolute;left:0;right:0;bottom:22px;display:flex;justify-content:center;align-items:center;gap:14px;padding:0 12px;color:var(--ink)}
+#cam .bt button{flex:1;max-width:120px}#cSnap{min-height:72px;font-size:20px}
+</style>
+<div id="cam" hidden><video id="cV" playsinline muted autoplay></video><div class="fr"></div><p id="cMsg"></p><div class="bt"><button id="cX">닫기</button><button id="cSnap" class="hot">찰칵</button><button id="cFlip" aria-label="앞뒤 카메라 바꾸기">앞뒤</button></div></div>
+<input type="file" id="file" accept="image/*" hidden><input type="file" id="fileCam" accept="image/*" capture="environment" hidden>
 
 <script src="three.min.js"></script>
 <script>
@@ -444,9 +454,20 @@ let tT;function toast(t){const e=$('toast');e.textContent=t;e.classList.add('on'
 function hud(){const[l,p]=level(S.xp);$('stat').innerHTML=`<span>레벨 <b>${l}</b></span><span>코인 <b>${S.coins}</b></span><span>필름 <b>${S.films}</b></span><div id="xp"><i style="width:${p*100}%"></i></div>`}
 function ui(){const home=!edit&&!visiting&&!stageOn&&!G&&$('title').hidden;$('play').hidden=!G;$('top').hidden=!(home);$('bar').hidden=!home;$('edit').hidden=!edit||stageOn;$('visit').hidden=!visiting;hud()}
 
-$('bShot').onclick=()=>panel('찰칵, 블록 만들기',b=>{b.innerHTML=`<p>반려동물, 인형, 좋아하는 물건, 사람. 하나가 크게 나온 사진이 잘 돼요. 필름 1장을 써요. (남은 필름 ${S.films}장)</p><button class="hot wide" id="sF" style="min-height:58px">사진 찍기 · 고르기</button><div ${LIVE?'hidden':''}><h3>사진이 없다면 글로</h3><input type="text" id="sT" maxlength="60" placeholder="예: 빨간 자전거, 딸기 케이크" aria-label="만들 것"><button class="sun wide" id="sG">글로 만들기</button></div><p style="margin-top:14px;font-size:14px;color:var(--soft)">사진은 블록 모양을 만드는 데만 쓰고 게임에 저장하지 않아요.</p>`;
- $('sF').onclick=()=>S.films<1?toast('필름이 없어요. 상점에서 살 수 있어요'):$('file').click();const go=()=>{const v=$('sT').value.trim();if(!v)return toast('무엇을 만들지 적어 주세요');create(null,v)};$('sG').onclick=go;$('sT').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)go()}});
-$('file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const c=await shrink(f,768);await Promise.race([capReady,new Promise(r=>setTimeout(r,4000))]);if(sampler)await create(c);else askKind(c)}catch{busy=false;toast('이 사진은 열 수 없어요. 다른 사진으로 해 주세요')}};
+$('bShot').onclick=()=>panel('찰칵, 블록 만들기',b=>{b.innerHTML=`<p>반려동물, 인형, 좋아하는 물건, 사람. 하나가 크게 나온 사진이 잘 돼요. 필름 1장을 써요. (남은 필름 ${S.films}장)</p><button class="hot wide" id="sC" style="min-height:58px">카메라로 찍기</button><button class="wide" id="sF">앨범에서 고르기</button><div ${LIVE?'hidden':''}><h3>사진이 없다면 글로</h3><input type="text" id="sT" maxlength="60" placeholder="예: 빨간 자전거, 딸기 케이크" aria-label="만들 것"><button class="sun wide" id="sG">글로 만들기</button></div><p style="margin-top:14px;font-size:14px;color:var(--soft)">사진은 블록 모양을 만드는 데만 쓰고 게임에 저장하지 않아요.</p>`;
+ $('sC').onclick=()=>S.films<1?toast('필름이 없어요. 상점에서 살 수 있어요'):openCam();$('sF').onclick=()=>S.films<1?toast('필름이 없어요. 상점에서 살 수 있어요'):$('file').click();const go=()=>{const v=$('sT').value.trim();if(!v)return toast('무엇을 만들지 적어 주세요');create(null,v)};$('sG').onclick=go;$('sT').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)go()}});
+/* 게임 안 카메라. 안 되는 브라우저에서는 폰의 카메라 앱을 연다 */
+let camS=null,camF='environment',camN=0;
+function stopCam(){camN++;camS?.getTracks().forEach(t=>t.stop());camS=null;$('cV').srcObject=null}
+function closeCam(){stopCam();$('cam').hidden=true}
+async function openCam(){if(!LIVE||!navigator.mediaDevices?.getUserMedia)return $('fileCam').click();stopCam();$('toast').classList.remove('on');const n=camN;$('cam').hidden=false;$('cSnap').disabled=true;$('cMsg').textContent='카메라를 켜는 중이에요. 허용할지 물으면 허용을 눌러 주세요';
+ try{const m=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:camF},width:{ideal:1280},height:{ideal:1280}},audio:false});if(n!==camN)return m.getTracks().forEach(t=>t.stop());camS=m;const v=$('cV');v.srcObject=m;const real=m.getVideoTracks()[0]?.getSettings?.().facingMode;v.className=(real||camF)==='user'?'me':'';await v.play();$('cSnap').disabled=false;$('cMsg').textContent='네모 안에 하나만 크게 담아 주세요'}
+ catch(e){if(n!==camN)return;closeCam();const no=e?.name==='NotAllowedError';panel('카메라를 켜지 못했어요',b=>{b.innerHTML=`<p>${no?'카메라 사용이 막혀 있어요. 주소창 옆 자물쇠나 설정 단추를 눌러 카메라를 허용한 뒤 다시 해 주세요.':e?.name==='NotFoundError'?'이 기기에서 카메라를 찾지 못했어요.':'다른 앱이 카메라를 쓰고 있을 수 있어요. 그 앱을 닫고 다시 해 주세요.'}</p><button class="hot wide" id="kA">다시 켜기</button><button class="sun wide" id="kB">폰 카메라 앱으로 찍기</button><button class="wide" id="kC">앨범에서 고르기</button>`;$('kA').onclick=()=>{closeP();openCam()};$('kB').onclick=()=>$('fileCam').click();$('kC').onclick=()=>$('file').click()})}}
+$('cX').onclick=closeCam;$('cFlip').onclick=()=>{camF=camF==='user'?'environment':'user';openCam()};
+$('cSnap').onclick=async()=>{const v=$('cV'),w=v.videoWidth,h=v.videoHeight;if(!w)return;/* 네모 틀 안쪽만 잘라 쓴다 */const k=Math.max(innerWidth/w,innerHeight/h),f=document.querySelector('#cam .fr').getBoundingClientRect(),q=Math.min(w,h,f.width/k),x=clamp(w/2+(f.left+f.width/2-innerWidth/2)/k-q/2,0,w-q),y=clamp(h/2+(f.top+f.height/2-innerHeight/2)/k-q/2,0,h-q),c=document.createElement('canvas');c.width=c.height=Math.min(768,Math.round(q));c.getContext('2d').drawImage(v,x,y,q,q,0,0,c.width,c.height);sfx('shot');closeCam();await usePhoto(c)};
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&!$('cam').hidden)closeCam()});
+async function usePhoto(c){await Promise.race([capReady,new Promise(r=>setTimeout(r,4000))]);if(sampler)await create(c);else askKind(c)}
+$('fileCam').onchange=$('file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{await usePhoto(await shrink(f,768))}catch{busy=false;toast('이 사진은 열 수 없어요. 다른 사진으로 해 주세요')}};
 
 let nTab=0;$('bNote').onclick=()=>panel('도감',b=>{const ms=Object.entries(S.models).sort((a,b)=>b[1].no-a[1].no);b.innerHTML=`<div class="tabs"><button data-t="0" class="${nTab?'':'on'}">만든 것 ${ms.length}</button><button data-t="1" class="${nTab?'on':''}">모음 ${S.sets.length}/${SETS.length}</button></div>`+(nTab?SETS.map(s=>`<div class="row"><div><b>${s.n}</b><small>${s.d} ${s.need}개 만들기 · 필름 2장과 50코인</small></div><b>${S.sets.includes(s.id)?'완성':countTag(s.tag)+'/'+s.need}</b></div>`).join(''):ms.length?`<div class="grid">${ms.map(([id,m])=>`<button class="it" data-m="${id}"><img alt="" src="${thumb(m)}"><small>No.${String(m.no).padStart(3,'0')}</small>${esc(m.name)}</button>`).join('')}</div>`:'<p>아직 비었어요. 찰칵을 눌러 첫 물건을 만들어 보세요.</p>');
  b.onclick=e=>{const d=e.target.closest('button')?.dataset;if(d?.t){nTab=+d.t;draw()}else if(d?.m)detail(d.m)}});
