@@ -208,7 +208,7 @@ function game(){
   if(gKey!==key){ gKey=key; opti=0; pend=0; strikes=''; $('strike').innerHTML=''; shown=0; sel=-1;
     if(p&&p.b) buildGrid(g,p.b,tapCell); else { g.replaceChildren(); g.style.setProperty('--n',1); g.append(el('p','cell','')); face(g.firstChild,'다음 판에 함께해요'); g.firstChild.style.setProperty('--k',.09); }
     if(p) paintMarks(g,p.m,false); shown=S.called.length; }
-  if(S.called.length>shown){ shown=S.called.length; const w=S.called[shown-1].w; sfx('call'); say(w); }
+  if(S.called.length>shown){ shown=S.called.length; pend=0; const w=S.called[shown-1].w; sfx('call'); say(w); }
   const last=S.called[S.called.length-1];
   if(p&&p.b){ const lw=last&&B.norm(last.w); [...g.children].forEach((x,i)=>x.classList.toggle('last',S.opt.mode==='turn'&&!!last&&B.norm(p.b[i])===lw));
     const before=g.querySelectorAll('svg').length, m=p.m|opti; paintMarks(g,m,true); if(g.querySelectorAll('svg').length>before) setTimeout(()=>sfx('mark'),S.opt.mode==='turn'?180:0);
