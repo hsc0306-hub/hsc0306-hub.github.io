@@ -555,7 +555,7 @@ async function lookAt(c){await aiStart();const W=c.width,H=c.height,[m]=await ai
 /* 고른 이름 + 사진 색(또는 글 색) → 모형 */
 const vivid=a=>{const g=(a[0]+a[1]+a[2])/3;return a.map(v=>clamp(g+(v-g)*1.3+6,0,255))};
 function modelFor(id,src){const L=LIB[id];if(id==='shape')return cleanModel(relief(src));if(!L.f){const m=cleanModel(fromTemplate(id,Array.isArray(src)?(src.length?src:L.def):src));m.name=L.name;return m}
- let A,B;if(Array.isArray(src)){[A,B]=src}else if(src){const t=tones(src),d=rgbOf(L.def[0]),soft={food:.5,plant:.6}[L.kind]||0,a=t[0]&&vivid(t[0].c);if(a&&lum(a)<42)a=mix(a,[92,98,108],.42);if(a){A=hexOf(mix(a,d,soft));const o=t.find(q=>q.n>t[0].n*.18&&far(q.c,t[0].c)>70);if(o&&!soft&&!/^(tvl|monitor|laptop|phone|tablet|glasses|car|bus|truck|train|plane|pottedplant)$/.test(id))B=hexOf(vivid(o.c))}}
+ let A,B;if(Array.isArray(src)){[A,B]=src}else if(src){const t=tones(src),d=rgbOf(L.def[0]),soft={food:.5,plant:.6}[L.kind]||0,a0=t[0]&&vivid(t[0].c),a=a0&&lum(a0)<42?mix(a0,[92,98,108],.42):a0;if(a){A=hexOf(mix(a,d,soft));const o=t.find(q=>q.n>t[0].n*.18&&far(q.c,t[0].c)>70);if(o&&!soft&&!/^(tvl|monitor|laptop|phone|tablet|glasses|car|bus|truck|train|plane|pottedplant)$/.test(id))B=hexOf(vivid(o.c))}}
  return cleanModel(libModel(id,A,B))}
 const byName=v=>{const s=v.replace(/\s/g,'');if(!s)return[];return Object.values(LIB).filter(L=>[L.name,...L.kw].some(k=>k.includes(s)||s.includes(k)&&k.length>1)).map(L=>L.id)};
 function pickGrid(ids,src){return`<div class="grid" style="grid-template-columns:repeat(3,minmax(0,1fr))">${ids.map(id=>`<button class="it" data-k="${id}"><img alt="" style="width:72px;height:72px" src="${thumb(modelFor(id,src))}">${LIB[id].name}</button>`).join('')}</div>`}
