@@ -55,7 +55,6 @@
     <button class="chip on" data-f="all">전체</button>
     <button class="chip" data-f="together">친구랑</button>
     <button class="chip" data-f="solo">혼자서</button>
-    <button class="chip" data-f="motion">모션</button>
     <button class="chip" data-f="camera">카메라</button>
   </nav>
   <main class="grid" id="grid"></main>
@@ -109,24 +108,6 @@ const GAMES = [
    desc:"방향키로 마을버스를 몰고 가을 마을 한 바퀴! 정류장에 멈춰 손님을 태우고, 밤에는 전조등을 켜고 달려요", tags:["혼자서","휴대폰","운전"], f:["solo"]},
   {name:"와글와글 팀대항전", path:"/waggle/", icon:"icon-192.png", emoji:"🏃", color:"#d9482b",
    desc:"큰 화면의 QR을 찍으면 폰이 경기장! 팀 대항 미니게임 33종에 퀴즈쇼, 경품 추첨, 시상식까지. 송년회·모임용", tags:["여럿이","혼자서","휴대폰"], f:["solo","together"]},
-  {name:"빛검 대결", path:"/saber/", icon:"icon-192.png", emoji:"⚔️", color:"#3ad7ff",
-   desc:"휴대폰이 칼 손잡이가 돼요! TV 화면의 QR을 찍고 휴대폰을 휘둘러 구슬을 베고, 컴퓨터 기사나 친구와 1:1 검 대결", tags:["혼자서","친구랑","휴대폰","모션"], f:["solo","together","motion"]},
-  {name:"두더지 잡기", path:"/whack-mole/", icon:"icon-192.png", emoji:"🔨", color:"#8b5a2b",
-   desc:"내 몸 주변 구멍에서 튀어나오는 두더지를 손으로 때려 잡기. 황금 두더지 보너스, 폭탄은 조심! 둘이 대결도", tags:["혼자서","친구랑","카메라","모션"], f:["solo","together","motion","camera"]},
-  {name:"벽 통과하기", path:"/hole-wall/", icon:"icon-192.png", emoji:"🧱", color:"#c0392b",
-   desc:"사람 모양 구멍이 뚫린 벽이 다가오면 그 모양대로 팔 자세를 잡아 통과하기", tags:["혼자서","카메라","모션"], f:["solo","motion","camera"]},
-  {name:"레이저 피하기", path:"/laser-dodge/", icon:"icon-192.png", emoji:"🚨", color:"#ff2d55",
-   desc:"날아오는 레이저를 숙이고, 점프하고, 옆으로 비켜서 피하기. 목숨 3개로 오래 버티기", tags:["혼자서","카메라","모션"], f:["solo","motion","camera"]},
-  {name:"포즈 따라하기", path:"/pose-dance/", icon:"icon-192.png", emoji:"💃", color:"#ff3d8b",
-   desc:"댄서 뽀짝이의 춤 동작을 박자에 맞춰 거울처럼 따라 하기. 퍼펙트·굿·미스 판정", tags:["혼자서","카메라","모션","음악"], f:["solo","motion","camera"]},
-  {name:"풍선 터뜨리기", path:"/balloon-pop/", icon:"icon-192.png", emoji:"🎈", color:"#2f9bff",
-   desc:"내 주변으로 떠오르는 풍선을 손으로 톡! 별 풍선은 보너스, 검은 폭탄 풍선은 피하기. 둘이 대결도", tags:["혼자서","친구랑","카메라","모션"], f:["solo","together","motion","camera"]},
-  {name:"골키퍼", path:"/goalkeeper/", icon:"icon-192.png", emoji:"⚽", color:"#2e9e4a",
-   desc:"내가 골키퍼! 날아오는 공을 손발로 막기. 둘이 번갈아 막는 승부차기 대결", tags:["혼자서","친구랑","카메라","모션"], f:["solo","together","motion","camera"]},
-  {name:"점프 대결", path:"/jump-battle/", icon:"icon-192.png", emoji:"🦘", color:"#2f6bff",
-   desc:"웹캠 앞에 둘이 나란히 서서 제자리 점프로 장애물을 넘고 별을 모으는 2인 대결. 혼자면 컴퓨터와 대결", tags:["친구랑","혼자서","카메라","모션"], f:["together","solo","motion","camera"]},
-  {name:"비트 펀치", path:"/beat-punch/", icon:"icon-192.png", emoji:"🥊", color:"#ff3d8b",
-   desc:"웹캠 앞에서 음악에 맞춰 날아오는 블록을 양손으로 쳐내는 모션 리듬 게임. 노트북을 TV에 연결해서 하면 더 신나요", tags:["혼자서","카메라","모션","음악"], f:["solo","motion","camera"]},
   {name:"몽글이와 친구들의 윷놀이", path:"/yut/", icon:"icon-192.png", emoji:"🎲", color:"#d8463b",
    desc:"윷판 위로 윷을 던지고 말을 직접 옮기는 윷놀이. 초대코드로 최대 4명 온라인 대결", tags:["친구랑","온라인","컴퓨터 대결"], f:["together","solo"]},
   {name:"카메라 레이저태그", path:"/laser-tag-cam/", icon:"icon-192.png", emoji:"🔫", color:"#3d6bff",
