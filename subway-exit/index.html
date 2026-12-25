@@ -214,7 +214,7 @@ const dark=mat({color:0x2a2b2d}),steel=mat({color:0xa9acab,gloss:.5}),steelD=mat
 function drawExit(g,w,h,n,odd){g.fillStyle='#ffc91f';g.fillRect(0,0,w,h);
  g.fillStyle='#17181a';rr(g,26,26,h-52,h-52,18);g.fill();tx(g,n,h/2,h/2+8,h*.62,'#ffc91f','900');
  if(odd){tx(g,'돌아갈 곳 없음',h+24,h*.36,82,'#17181a','900','left');tx(g,'No way out',h+26,h*.72,44,'#17181a','600','left')}
- else{tx(g,'번 출구',h+6,h*.36,92,'#17181a','900','left');tx(g,'Exit  달맞이시장 방면',h+8,h*.73,44,'#17181a','600','left');
+ else{tx(g,'번 출구',h+6,h*.36,92,'#17181a','900','left');tx(g,'Exit  수원역 광장 방면',h+8,h*.73,44,'#17181a','600','left');
  g.fillStyle='#17181a';const x=w-100,y=h/2;g.beginPath();g.moveTo(x,y-70);g.lineTo(x+56,y-8);g.lineTo(x+20,y-8);g.lineTo(x+20,y+66);g.lineTo(x-20,y+66);g.lineTo(x-20,y-8);g.lineTo(x-56,y-8);g.fill()}}
 const exitT=cv(1024,256,(g,w,h)=>drawExit(g,w,h,0));
 const signG=new T.Group();G.add(signG);signG.position.set(0,2.42,-5.4);
