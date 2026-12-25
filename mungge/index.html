@@ -693,7 +693,7 @@ for(const[i,k]of[['vS','s'],['vM','m'],['vL','l']]){$(i).value=opt[k];$(i).oninp
 function start(m,renew){audio();const s=!renew&&load(m),q=s||fresh(m);q.slot=m;q.own=true;const ed=q.edits;delete q.edits;boot(q,ed,!s)}
 function boot(q,ed,isNew,cb){$('fade').style.opacity=1;setTimeout(()=>{
  S=q;delete S.warn;world(S.seed,ed);S.nt=isNight();cur=0;P.fly=false;P.vx=P.vy=P.vz=0;stars();
- place(S.pos||SPAWN);yaw=S.yaw;pitch=S.pitch;if(guest()){mobs.forEach(kill);mobs=[]}else mobsInit();beam.visible=S.done;const m=S.mode;
+ {const me=net&&net.list.find(p=>p.id===net.id);place(S.pos||[SPAWN[0]+[0,-1.6,1.6,0][me?me.s:0],SPAWN[1],SPAWN[2]+(me&&me.s===3?1.6:0)])}yaw=S.yaw;pitch=S.pitch;if(guest()){mobs.forEach(kill);mobs=[]}else mobsInit();beam.visible=S.done;const m=S.mode;
  $('title').hidden=$('lobby').hidden=true;$('hud').hidden=false;$('tFly').hidden=m!=='free';mode='play';gq=-1;setWand();bar();life();$('fade').style.opacity=0;lock();
  if(isNew)toast(m==='adv'?'먼저 살구나무에 가서 통나무를 캐요':'가방에서 블록을 골라 마음껏 지어요');save();cb&&cb()},380)}
 $('bAdv').onclick=()=>start('adv');$('bFree').onclick=()=>start('free');
@@ -854,7 +854,7 @@ function drawPals(dt){const f=1-Math.exp(-11*dt);for(const k in net.rem){const o
   const i=ix(clamp(Math.floor(o.x),0,W-1),clamp(Math.floor(o.y+1),0,H-1),clamp(Math.floor(o.z),0,W-1)),li=clamp(Math.max(SKY[i]/15*(.25+.75*dayl(S.t)),BLK[i]/15),.3,1);o.mats.forEach(m=>m.color.copy(m.userData.c).multiplyScalar(li));
   v3.set(o.x,o.y+2.15,o.z);const D=v3.distanceTo(cam.position);v3.applyMatrix4(cam.matrixWorldInverse);const back=v3.z>0;v3.applyMatrix4(cam.projectionMatrix);let x=v3.x,y=v3.y;if(back){x=x>0?-1:1;y=-.1}x=clamp(x,-.84,.84);y=clamp(y,-.3,.66);
   o.tag.textContent=o.n+(D>14?' '+Math.round(D)+'칸':'');o.tag.style.transform=`translate(${(x*.5+.5)*innerWidth}px,${(-y*.5+.5)*innerHeight}px) translate(-50%,-100%)`}}
-function lookPal(max){for(const k in net.rem){const o=net.rem[k],cx=o.x-P.x,cy=o.y+.9-P.y-EYE,cz=o.z-P.z,t=cx*fwd.x+cy*fwd.y+cz*fwd.z;if(t>0&&t<max&&Math.hypot(cx-fwd.x*t,(cy-fwd.y*t)*.5,cz-fwd.z*t)<.5)return{id:k,o}}return null}
+function lookPal(max){for(const k in net.rem){const o=net.rem[k],cx=o.x-P.x,cy=o.y+.9-P.y-EYE,cz=o.z-P.z,t=cx*fwd.x+cy*fwd.y+cz*fwd.z;if(t>.7&&t<max&&Math.hypot(cx-fwd.x*t,(cy-fwd.y*t)*.5,cz-fwd.z*t)<.5)return{id:k,o}}return null}
 /* 받기 */
 function claim(f,o){const n=net,ep=o.ep|0,l=cleanL(o.list);
  if(isHost()){const a=[n.list.length,S&&S.own?1:0,n.ep,n.id],b=[l.length,o.own?1:0,ep,f];let w=0;for(let i=0;i<4&&!w;i++)w=b[i]>a[i]?1:b[i]<a[i]?-1:0;if(w<0){n.ep=Math.max(n.ep,ep)+1;room();return}if(n.on)n.needS=true;if(ep<=n.ep)send({k:'ep',to:f,ep:n.ep});n.host=f;n.log=[];n.out=[]}
