@@ -36,7 +36,7 @@ body.day #load{color:var(--ink)}
 #bolt{position:fixed;inset:0;background:#dfe6ff;opacity:0;pointer-events:none;z-index:3}
 #touch{position:fixed;inset:0;z-index:4;touch-action:none}
 #pad{position:fixed;left:max(10px,env(safe-area-inset-left));bottom:calc(var(--sb) + 14px);width:168px;height:168px;z-index:7;touch-action:none}
-#pad svg{width:100%;height:100%;display:block}#pad .a{fill:rgba(28,24,56,.62);stroke:#fff3d6;stroke-width:2.5}#pad .t{fill:#fff3d6}#pad .a.on{fill:var(--per)}
+#pad svg{width:100%;height:100%;display:block}#pad .a{fill:rgba(28,24,56,.62);stroke:#fff3d6;stroke-width:2.5}#pad .t{fill:#fff3d6}#pad .t{opacity:.85}#knob{position:absolute;left:50%;top:50%;width:68px;height:68px;margin:-34px 0 0 -34px;border-radius:50%;background:#fff3d6;border:3px solid var(--ink);pointer-events:none}#pad.on #knob{background:var(--per);border-color:#fff3d6}
 body.stick #foot{justify-content:flex-end}body.stick #hint{bottom:calc(var(--sb) + 196px)}
 #north{position:fixed;right:14px;top:calc(var(--st) + 134px);z-index:7}
 /* 말 */
@@ -141,7 +141,7 @@ input[type=range]{width:100%;accent-color:var(--per);height:36px}
 </style></head>
 <body class="title">
 <div id="map"></div><div id="pins"></div><div id="sky"></div><canvas id="fx"></canvas><div id="bolt"></div>
-<div id="touch" hidden></div><div id="pad" hidden aria-label="방향키"><svg viewBox="0 0 168 168"><path class="a" d="M60 6h48v50L84 78 60 56z"/><path class="a" d="M162 60v48h-50L90 84l22-24z"/><path class="a" d="M60 162h48v-50L84 90l-24 22z"/><path class="a" d="M6 60v48h50l22-24-22-24z"/><path class="t" d="M84 18l13 17H71zM150 84l-17 13V71zM84 150l-13-17h26zM18 84l17-13v26z"/></svg></div><button class="sq" id="north" hidden aria-label="화면 방향 처음으로"><svg viewBox="0 0 24 24"><path d="M12 2l6 11H6z" fill="#f2562b"/><path d="M12 22l6-9H6z" fill="#fff3d6"/></svg></button>
+<div id="touch" hidden></div><div id="pad" hidden aria-label="방향키"><svg viewBox="0 0 168 168"><circle class="a" cx="84" cy="84" r="80"/><path class="t" d="M84 14l11 14H73zM154 84l-14 11V73zM84 154l-11-14h22zM14 84l14-11v22z"/></svg><i id="knob"></i></div><button class="sq" id="north" hidden aria-label="화면 방향 처음으로"><svg viewBox="0 0 24 24"><path d="M12 2l6 11H6z" fill="#f2562b"/><path d="M12 22l6-9H6z" fill="#fff3d6"/></svg></button>
 <div id="arws"></div>
 <div id="hud" hidden><div id="bar"><div id="role"></div><div id="clock"></div>
 <button id="bsnd" aria-label="소리"></button><button id="bmenu" aria-label="멈춤 메뉴"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16" stroke="#fff" stroke-width="3"/></svg></button></div>
@@ -155,5 +155,5 @@ input[type=range]{width:100%;accent-color:var(--per);height:36px}
 <div class="go"><div style="display:flex;gap:10px"><button class="btn" id="hSolo" style="flex:1;min-width:0">혼자 놀기</button><button class="btn p" id="hPal" style="flex:1;min-width:0">친구랑 하기</button></div><a class="btn" id="hAl" href="alley.html" style="display:grid;place-items:center;text-decoration:none;background:#4a3f8f;color:#fff">골목 시점으로 놀기 (시험판)</a><button class="btn l" id="hHow">놀이법</button></div></section>
 <section class="sheet" id="sheet" hidden></section>
 <div id="load" hidden></div>
-<script src="maplibre-gl.js"></script><script src="dot.js?v=7"></script><script src="world.js?v=7"></script><script src="net.js?v=7"></script><script src="game.js?v=7"></script>
+<script src="maplibre-gl.js"></script><script src="dot.js?v=7"></script><script src="world.js?v=7"></script><script src="net.js?v=7"></script><script src="game.js?v=8"></script>
 </body></html>
