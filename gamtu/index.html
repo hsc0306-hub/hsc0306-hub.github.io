@@ -151,7 +151,8 @@ const ICON={
 };
 
 /* ───────── 렌더러 ───────── */
-const renderer=new THREE.WebGLRenderer({canvas:$('gl'),antialias:false,powerPreference:'high-performance'});
+let renderer;try{renderer=new THREE.WebGLRenderer({canvas:$('gl'),antialias:false,powerPreference:'high-performance'})}catch{ // 3D를 못 그리는 기기: 멈추지 않고 알려 준다
+  const no=()=>{};renderer={shadowMap:{},info:{render:{},reset:no},setPixelRatio:no,setSize:no,setRenderTarget:no,render:no};document.querySelector('#title p').textContent='이 기기에서는 3D 화면을 그릴 수 없어요. 크롬이나 사파리 최신 버전으로 열어 주세요.'}
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.info.autoReset=false;
 const scene=new THREE.Scene();scene.fog=new THREE.FogExp2(0x6b4a72,.018);
 const cam=new THREE.PerspectiveCamera(38,1,.5,170);
