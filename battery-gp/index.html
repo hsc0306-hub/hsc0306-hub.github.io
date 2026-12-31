@@ -555,13 +555,27 @@ function pose(c,dt){const m=c.m,t=m.tilt;m.position.set(c.x,c.y,c.z);m.rotation.
  if(c.bo&&Math.random()<dt*70)puff(bx,c.y+.6,bz,1,Math.random()<.5?0xffd21f:0x7fe8ff,2.2,.34,.28);
  if(c.jam>0&&Math.random()<dt*24)puff(c.x,c.y+1.8,c.z,1,0xb58cff,3,.22,.3);
  if(c.mag>0&&Math.random()<dt*40)puff(c.x+sin(c.yaw)*2,c.y+.8,c.z+cos(c.yaw)*2,1,0xff4a5a,3,.24,.25)}
-let cy=0,cz=0,cfov=62;const cp=new T.Vector3(),cl=new T.Vector3();
-function camera(dt){const port=innerWidth<innerHeight,base=port?76:60;
- if(attract||phase=='win'||phase=='loss'){const c=attract?order()[1]||me:me,a=performance.now()*.00016,rr=attract?15:9;const X=c.x+sin(a)*rr,Z=c.z+cos(a)*rr;cp.lerp(cz?new T.Vector3(X,c.y+(attract?6.5:4),Z):cp.set(X,c.y+6,Z),cz?min(1,3*dt):1);cz=1;cl.lerp(new T.Vector3(c.x,c.y+(attract?(port?-4:-2.6):.8),c.z),min(1,8*dt));cam.position.copy(cp);cam.lookAt(cl);cfov=lerp(cfov,base-6,.1);cam.fov=cfov;cam.updateProjectionMatrix();return}
- const c=me,vh=c.v>6&&c.vf>0?atan2(c.vx,c.vz):c.yaw;const ty=c.yaw+wrapA(vh-c.yaw)*.45;if(cam0){cy=c.yaw}cy+=wrapA(ty-cy)*min(1,7*dt);
- const D=[7.6,5.2,-.25][camMode],H=[3.5,2.1,1.35][camMode];const Y=cam0?c.y:lerp(cam.uy,c.y,min(1,(c.gnd?13:7)*dt));cam.uy=Y;cam0=0;cz=0;
- const a=camMode==2?c.yaw:cy;cp.set(c.x-sin(a)*D,Y+H,c.z-cos(a)*D);shake=max(0,shake-dt*1.7);const k=shake*shake*config.shake*.9;cp.x+=(Math.random()-.5)*k;cp.y+=(Math.random()-.5)*k;cp.z+=(Math.random()-.5)*k;
- cam.position.copy(cp);cl.set(c.x+sin(a)*7,Y+(camMode==2?1.1:1.15),c.z+cos(a)*7);cam.lookAt(cl);cfov=lerp(cfov,base+(c.bo?11:0)+c.v*.16,min(1,5*dt));cam.fov=cfov;cam.updateProjectionMatrix()}
+/* 카메라: 반 박자 늦게(lag), 가는 쪽 먼저(ahead), 빨라지면 넓게(fov) */
+const camCfg={lag:1,ahead:1,fov:1},calm=matchMedia('(prefers-reduced-motion:reduce)').matches,ease=x=>{x=clamp(x,0,1);return x*x*(3-2*x)};
+const mkView=()=>({cy:0,uy:0,fov:62,sp:0,la:0,p:new T.Vector3(),l:new T.Vector3()}),view=mkView();
+let cz=0;const cp=view.p,cl=view.l;
+function chase(v,on,dt,base,first){const c=me,q=W.q,m=camMode,vh=c.v>6&&c.vf>0?atan2(c.vx,c.vz):c.yaw,ty=c.yaw+wrapA(vh-c.yaw)*.45;
+ if(first){v.cy=c.yaw;v.uy=c.y;v.sp=c.vf||0;v.la=0}
+ v.cy+=wrapA(ty-v.cy)*(1-exp(-(on.lag?4.6:7)*dt));v.uy+=(c.y-v.uy)*(1-exp(-(c.gnd?on.lag?9:13:on.lag?5:7)*dt));v.sp+=((c.vf||0)-v.sp)*(1-exp(-2.2*dt));
+ let D=[7.6,5.2,-.25][m],F=7,la=0;const H=[3.5,2.1,1.35][m],u=ease((c.v/c.d.top-.3)/.7),a=m==2?c.yaw:v.cy;
+ if(on.lag&&m<2)D+=clamp(((c.vf||0)-v.sp)*.13,-1.1,1.7)*(calm?.4:1);
+ if(on.ahead){const p=q.at(c.s+9+c.v*.62,c.l*.35);if(cos(atan2(q.tx[c.i],q.tz[c.i])-c.yaw)>.3)la=clamp(wrapA(atan2(p.x-c.x,p.z-c.z)-a),-.55,.55)*ease((c.v-5)/14);F=9}
+ v.la+=(la-v.la)*(1-exp(-4*dt));if(on.fov&&m<2)D*=1-.1*u;
+ const b=a+v.la*(m==2?.4:.62);v.p.set(c.x-sin(a)*D,v.uy+H,c.z-cos(a)*D);v.l.set(c.x+sin(b)*F,v.uy+(m==2?1.1:1.15),c.z+cos(b)*F);
+ const f=on.fov?base-2+(calm?6:17)*u+(c.bo?calm?3:9:0):base+(c.bo?11:0)+c.v*.16;v.fov+=(f-v.fov)*(1-exp(-(on.fov?3.6:5)*dt));if(first)v.fov=f}
+function shoot(v){cam.position.copy(v.p);cam.lookAt(v.l);cam.fov=v.fov;cam.updateProjectionMatrix()}
+function camera(dt){const port=innerWidth<innerHeight,base=port?74:60;
+ if(attract||phase=='win'||phase=='loss'){const c=attract?order()[1]||me:me,a=performance.now()*.00016,rr=attract?15:9;const X=c.x+sin(a)*rr,Z=c.z+cos(a)*rr;cp.lerp(cz?new T.Vector3(X,c.y+(attract?6.5:4),Z):cp.set(X,c.y+6,Z),cz?min(1,3*dt):1);cz=1;cl.lerp(new T.Vector3(c.x,c.y+(attract?(port?-4:-2.6):.8),c.z),min(1,8*dt));view.fov=lerp(view.fov,base-6,.1);shoot(view);return}
+ cz=0;chase(view,camCfg,dt,base,cam0);
+ 
+ cam0=0;shake=max(0,shake-dt*1.7);const k=shake*shake*config.shake*.9*(calm?.3:1),kx=(Math.random()-.5)*k,ky=(Math.random()-.5)*k,kz=(Math.random()-.5)*k;for(const v of [view]){v.p.x+=kx;v.p.y+=ky;v.p.z+=kz}
+ shoot(view)}
+
 
 /* 차고 */
 const gar=new T.Scene();gar.background=new T.Color(0x1f66c2);gar.environment=scene.environment;gar.add(new T.HemisphereLight(0xffffff,0x3a5a8a,1.6));const gl=new T.DirectionalLight(0xfff2d8,3);gl.position.set(5,9,6);gl.castShadow=true;gl.shadow.mapSize.set(1024,1024);Object.assign(gl.shadow.camera,{left:-5,right:5,top:5,bottom:-5});gar.add(gl);
@@ -654,7 +668,7 @@ function draw(dt){for(const c of cars)pose(c,dt);for(const w of W.caps){w.m.rota
  R.toneMappingExposure=W.t.dark?1.15:.92;pts.material.uniforms.h.value=innerHeight*pr;
  if(scrName=='hud')hud(dt);
  if(A.x){const go=!attract&&!paused&&$('modal').hidden,v=me.v||0,t=A.x.currentTime;A.e1.frequency.setTargetAtTime(70+v*15+(me.bo?90:0),t,.05);A.e2.frequency.setTargetAtTime(142+v*30,t,.05);A.ef.frequency.setTargetAtTime(500+v*45,t,.05);A.eg.gain.setTargetAtTime(go?.035+v*.0006:0,t,.08);A.sg.gain.setTargetAtTime(go&&me.dr&&me.gnd?.1:0,t,.04);A.mg.gain.setTargetAtTime(paused?.1:.3,t,.1)}
- R.render(scene,cam)}
+  R.render(scene,cam)}
 
 /* ───────── 검사용 ───────── */
 window.__omGame={config,getState:()=>({phase:attract?'ready':phase,result,track:W.id,time,rank:rank(me)+1,players:{'player-1':{x:me.x,y:me.y,z:me.z,v:me.v||0,lap:me.lap,bat:me.bat,item:me.item,flip:me.flip}}}),getStats:()=>({entities:cars.length+W.caps.length+W.bats.length+W.mar.length+W.shots.length,tick,calls:R.info.render.calls,tris:R.info.render.triangles}),
