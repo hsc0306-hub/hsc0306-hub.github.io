@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8">
+<title>꿀꺽! 블랙홀</title>
+<meta name="claude:search" content="아기 블랙홀을 움직여 시골 마을과 도시의 물건을 작은 것부터 삼키며 커지는 3D 게임. 2분 동안 부탁을 채워 별을 모은다. 세게 빨기, 뱉기 기술이 있고 폰과 컴퓨터에서 하고, 초대코드로 친구와 최대 4명이 대결하거나 힘을 합친다. 블랙홀 게임, 구멍 게임, hole eating game.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta property="og:title" content="꿀꺽! 블랙홀"><meta property="og:description" content="작은 것부터 삼키며 커지는 아기 블랙홀! 링크를 누르면 친구 방으로 들어가요."><meta property="og:image" content="https://hsc0306-hub.github.io/blackhole/og.jpg"><meta property="og:url" content="https://hsc0306-hub.github.io/blackhole/"><meta name="theme-color" content="#2b1a3f"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-180.png"><link rel="manifest" href="manifest.webmanifest">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--deep:#2b1a3f;--gold:#ffdf9e;--cream:#fff8e8;--vio:#7a3be0;--or:#e8682c}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{margin:0;background:#2b1a3f;color:var(--cream);font:18px/1.35 Jua,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;overflow:hidden;position:fixed;inset:0;touch-action:none;user-select:none;-webkit-user-select:none;word-break:keep-all}
+canvas#c{position:absolute;inset:0;width:100%;height:100%;display:block}
+button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:4px solid #fff;outline-offset:3px}
+.pan{background:#2b1a3fe6;border:3px solid var(--gold);border-radius:18px;box-shadow:0 5px 0 #0005}
+.hide{display:none!important}
+#hud{position:absolute;inset:0;pointer-events:none;padding:calc(12px + env(safe-area-inset-top)) calc(14px + env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) calc(14px + env(safe-area-inset-left))}
+#top{display:grid;grid-template-columns:minmax(0,290px) auto minmax(0,250px);justify-content:space-between;align-items:start;gap:10px}
+#lv{padding:9px 14px 10px}#lv b{font-weight:400;font-size:22px}
+#bar{height:16px;border-radius:9px;background:#120a22;margin:5px 0 6px;overflow:hidden}#bar i{display:block;height:100%;width:0;border-radius:9px;background:linear-gradient(90deg,#9b4dff,#ff7bb0)}
+#nx{color:var(--gold);font-size:15px}
+#tm{padding:3px 20px;font-size:36px;text-align:center;font-variant-numeric:tabular-nums;min-width:118px}#tm.low{background:#b3263a;animation:pu .5s infinite alternate}
+@keyframes pu{to{transform:scale(1.08)}}
+#qs{padding:9px 14px;font-size:16px}#qs em{font-style:normal;color:var(--gold);display:block}
+#qs div{display:flex;justify-content:space-between;gap:10px}#qs .ok{color:#9ff0a0}
+#mini{position:absolute;right:calc(14px + env(safe-area-inset-right));top:calc(146px + env(safe-area-inset-top));display:flex;gap:8px;pointer-events:auto}
+#mini button{width:46px;height:46px;border-radius:50%;background:#2b1a3fe6;border:3px solid var(--gold);display:grid;place-items:center}
+#mini svg{width:22px;height:22px;fill:var(--cream)}
+#joy{position:absolute;width:124px;height:124px;margin:-62px;border-radius:50%;background:#2b1a3f77;border:4px solid #ffffff90;left:calc(100px + env(safe-area-inset-left));bottom:calc(36px + env(safe-area-inset-bottom));pointer-events:none}
+#joy{margin:0;transform:translate(-50%,0)}#joy.on{transform:translate(-50%,-50%);bottom:auto}
+#joy i{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px;border-radius:50%;background:var(--cream)}
+.act{position:absolute;pointer-events:auto;border-radius:50%;border:4px solid var(--gold);line-height:1.1;overflow:hidden;box-shadow:0 5px 0 #0005}
+.act:active{transform:scale(.94)}
+.act span{position:relative;z-index:1}.act small{display:block;font-size:12px;opacity:.85}
+.act i{position:absolute;left:0;right:0;bottom:0;height:0;background:#0008}
+#bs{width:112px;height:112px;background:var(--vio);font-size:23px;right:calc(20px + env(safe-area-inset-right));bottom:calc(28px + env(safe-area-inset-bottom))}
+#bp{width:88px;height:88px;background:var(--or);font-size:22px;right:calc(142px + env(safe-area-inset-right));bottom:calc(18px + env(safe-area-inset-bottom))}
+#toast{position:absolute;left:50%;top:27%;transform:translate(-50%,0) scale(.7);opacity:0;transition:.2s;font-size:clamp(24px,4.6vw,44px);text-align:center;width:92%;text-shadow:0 3px 0 #2b1a3f,0 0 14px #2b1a3f,2px 0 0 #2b1a3f,-2px 0 0 #2b1a3f}
+#toast.on{opacity:1;transform:translate(-50%,0) scale(1)}#toast small{display:block;font-size:.55em;color:var(--gold)}
+.fl{position:absolute;left:0;top:0;font-size:24px;text-shadow:0 2px 0 #2b1a3f,2px 0 0 #2b1a3f,-2px 0 0 #2b1a3f;will-change:transform;white-space:nowrap}
+.scr{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;padding:calc(20px + env(safe-area-inset-top)) 16px calc(22px + env(safe-area-inset-bottom));overflow:auto;touch-action:pan-y}
+#title{justify-content:space-between;background:linear-gradient(#2b1a3f99,transparent 38%,transparent 55%,#2b1a3fd0)}
+h1{font-weight:400;font-size:clamp(50px,9vw,88px);line-height:1;margin:2vh 0 0;text-align:center;text-shadow:0 6px 0 #7a3be0,0 11px 0 #2b1a3f}
+#title p{margin:10px 0 0;font-size:20px;text-align:center;text-shadow:0 2px 4px #2b1a3f}
+#low{width:100%;max-width:640px;display:grid;gap:12px}
+#maps{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.map{padding:12px 14px;border-radius:18px;background:#2b1a3fd9;border:3px solid #ffffff55;text-align:left;font-size:25px}
+.map[aria-pressed=true]{border-color:var(--gold);background:var(--vio)}
+.map small{display:block;font-size:15px;opacity:.9}.star{color:#ffd24a;letter-spacing:2px;font-size:22px}
+.go{background:var(--or);border:4px solid var(--gold);border-radius:22px;padding:13px 34px;font-size:30px;box-shadow:0 6px 0 #0005}.go:active{transform:translateY(4px);box-shadow:none}
+.sub{background:#2b1a3f;border:3px solid var(--gold);border-radius:18px;padding:11px 22px;font-size:20px}
+#how{font-size:15px;text-align:center}
+#end,#pause{justify-content:center;background:#1a0f2c99}
+.box{width:100%;max-width:460px;padding:20px 22px;text-align:center;margin:auto}
+.box h2{font-weight:400;font-size:34px;margin:0 0 4px}
+#stars{font-size:58px;line-height:1.1;letter-spacing:6px}#stars s{text-decoration:none;color:#ffffff30}#stars b{font-weight:400;color:#ffd24a}
+#sc{font-size:50px;font-variant-numeric:tabular-nums;color:var(--gold);line-height:1.1}
+#res{margin:10px 0 16px;font-size:17px;display:grid;gap:3px}#res div{display:flex;justify-content:space-between;gap:12px}#res .ok{color:#9ff0a0}
+.row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}.row button{flex:1 1 130px}
+.tag{position:absolute;left:0;top:0;font-size:17px;white-space:nowrap;text-shadow:0 2px 0 #2b1a3f,2px 0 0 #2b1a3f,-2px 0 0 #2b1a3f,0 -2px 0 #2b1a3f}
+.dim{background:#1a0f2c80;justify-content:center}#qs .me span:first-child::after{content:" ◀"}#res .me{font-size:1.12em}
+#arc{align-self:flex-start;color:var(--cream);text-decoration:none;font-size:17px;padding:10px 14px;margin:-6px 0 -34px;text-shadow:0 2px 4px #2b1a3f;z-index:2}a.sub{color:var(--cream);text-decoration:none;text-align:center}
+.box label{display:block;text-align:left;margin:12px 0 4px;font-size:16px;color:var(--gold)}input{font:inherit;font-size:20px;width:100%;padding:10px 14px;border-radius:14px;border:3px solid #ffffff66;background:#120a22;color:var(--cream);user-select:text;-webkit-user-select:text}input:focus{outline:0;border-color:var(--gold)}
+#mk,#rgo{width:100%;margin-top:12px}#code{text-transform:uppercase;letter-spacing:4px}#jn{flex:none!important}.msg{min-height:1.4em;margin:10px 0 0;font-size:16px;color:var(--gold);overflow-wrap:anywhere}.lnk{background:none;text-decoration:underline;padding:10px 18px;font-size:17px;min-height:44px}
+#rcode{font-size:50px;letter-spacing:8px;line-height:1.1;color:var(--gold);margin:0 0 8px 8px;user-select:text;-webkit-user-select:text}#plist{display:grid;gap:5px;margin:12px 0;text-align:left}#plist div{background:#120a22;border-radius:12px;padding:7px 12px;display:flex;align-items:center;gap:10px}#plist i{width:16px;height:16px;border-radius:50%;flex:none}#plist .em{color:#ffffff55}
+#ropt{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}#ropt button{background:#120a22;border:3px solid #ffffff44;border-radius:14px;padding:8px;min-height:46px}#ropt button[aria-pressed=true]{background:var(--vio);border-color:var(--gold)}#ropt small{display:block;font-size:13px;opacity:.85}.go:disabled{background:#6b5a6e;border-color:#ffffff55}#rwait{margin:8px 0 0}
+#load{position:absolute;inset:0;display:grid;place-items:center;background:#2b1a3f;font-size:26px;text-align:center;padding:20px}
+@media(max-width:640px){#top{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}#tm{grid-row:1;grid-column:1/3;justify-self:center;font-size:30px;min-width:104px}#lv{padding:7px 11px}#lv b{font-size:19px}#nx{font-size:13px}#qs{padding:7px 11px;font-size:14px}#mini{top:calc(12px + env(safe-area-inset-top))}#mini button{width:44px;height:44px}#bs{width:98px;height:98px;right:14px}#bp{width:80px;height:80px;right:120px}}
+@media(max-height:480px){#title p{display:none}h1{font-size:46px;margin:0}h1 br{display:none}#how{display:none}.map{font-size:21px;padding:8px 14px}.go{padding:8px;font-size:24px}#mini{top:auto;bottom:calc(150px + env(safe-area-inset-bottom))}#nx{display:none}#stars{font-size:40px}.box{padding:10px 20px}#sc{font-size:36px}.box h2{font-size:24px}#res{margin:4px 0 8px;font-size:15px}}
+@media(prefers-reduced-motion:reduce){#tm.low{animation:none}#toast{transition:none}}
+</style></head><body>
+<canvas id="c"></canvas>
+<div id="hud" class="hide">
+ <div id="top"><div id="lv" class="pan"><b id="lt">블랙홀 1단계</b><div id="bar"><i></i></div><div id="nx"></div></div><div id="tm" class="pan">2:00</div><div id="qs" class="pan"></div></div>
+ <div id="mini"><button id="snd" aria-label="소리 켜고 끄기"><svg viewBox="0 0 24 24"><path d="M3 9v6h4l6 5V4L7 9z"/><path id="wav" d="M16 8c2 2 2 6 0 8l1.5 1.5c3-3 3-8 0-11z"/></svg></button><button id="pz" aria-label="잠깐 멈춤"><svg viewBox="0 0 24 24"><path d="M5 4h5v16H5zM14 4h5v16h-5z"/></svg></button></div>
+ <div id="toast"></div><div id="joy"><i></i></div>
+ <button id="bp" class="act"><i></i><span>뱉기<small class="kb">X</small></span></button>
+ <button id="bs" class="act"><i></i><span>세게<br>빨기<small class="kb">스페이스</small></span></button>
+</div>
+<div id="title" class="scr hide"><a id="arc" class="hide" href="/">← 오락실</a><div><h1>꿀꺽!<br>블랙홀</h1><p>작은 것부터 삼키고, 2분 안에 모두 꿀꺽!</p></div>
+ <div id="low"><div id="maps"><button class="map" data-m="0"><span>시골 마을</span><small>노을 진 기와집과 감나무</small><span class="star"></span></button><button class="map" data-m="1"><span>도시</span><small>불 켜진 빌딩과 자동차</small><span class="star"></span></button></div>
+ <button class="go" id="start">혼자 시작하기</button><button class="sub" id="friend">친구랑 같이 (최대 4명)</button><a class="sub hide" id="flink" href="https://hsc0306-hub.github.io/blackhole/" target="_blank" rel="noopener">친구랑 같이는 G1 오락실에서</a><div id="how"></div></div></div>
+<div id="pause" class="scr hide"><div class="box pan"><h2 id="pt">잠깐 멈춤</h2><div class="row" style="margin-top:14px"><button class="go" id="re">계속하기</button><button class="sub" id="quit">처음으로</button></div></div></div>
+<div id="end" class="scr hide"><div class="box pan"><h2 id="et"></h2><div id="stars"></div><div id="sc">0</div><div id="res"></div><div class="row"><button class="go" id="again">한 판 더</button><button class="sub" id="home">맵 고르기</button></div></div></div>
+<div id="duo" class="scr dim hide"><div class="box pan"><h2>친구랑 같이</h2><label for="nick">내 이름</label><input id="nick" maxlength="8" autocomplete="off" placeholder="8글자까지"><button class="go" id="mk">방 만들기</button><label for="code">친구에게 받은 코드</label><div class="row" style="flex-wrap:nowrap"><input id="code" maxlength="5" autocomplete="off" autocapitalize="characters" placeholder="5글자"><button class="sub" id="jn">들어가기</button></div><p id="nmsg" class="msg" role="status"></p><button class="lnk" id="dback">처음으로</button></div></div>
+<div id="room" class="scr dim hide"><div class="box pan"><small>방 코드</small><div id="rcode"></div><button class="sub" id="inv">초대 링크 보내기</button><div id="plist"></div><div id="ropt"><button data-r="m0">시골 마을</button><button data-r="m1">도시</button><button data-r="vs">대결<small>서로 삼켜요</small></button><button data-r="co">힘 합치기<small>부탁을 함께</small></button></div><button class="go" id="rgo">시작하기</button><p id="rwait">방장이 시작하면 바로 들어가요</p><p id="rmsg" class="msg" role="status"></p><button class="lnk" id="rout">방 나가기</button></div></div>
+<div id="load">블랙홀이 눈을 뜨는 중이에요</div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script>addEventListener("error",e=>{const l=document.getElementById("load");if(l)l.textContent="이 브라우저에서는 3D 화면을 열지 못했어요. 크롬이나 사파리에서 열어 주세요."})</script>
+<script type="module" src="game.js?v=1"></script>
+</body></html>
