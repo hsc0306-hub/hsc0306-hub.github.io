@@ -1,5 +1,5 @@
 // 두 맵의 땅 그림과 물건 놓기
-import {DEF} from './props.js?v=1';
+import {DEF} from './props.js?v=2';
 export const HALF=48,TEX=104;
 export function rng(s){return()=>(s=(s*16807)%2147483647)/2147483647}
 const stream=x=>27+Math.sin(x*.1)*3;

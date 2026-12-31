@@ -5,10 +5,10 @@ import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
 import {ShaderPass} from 'three/addons/postprocessing/ShaderPass.js';
 import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {DEF,PEOPLE,LEG,ARM,BEAST,PAW,atlas} from './props.js?v=1';
-import {HALF,TEX,LOOK,QUEST,paint,layout,rng} from './maps.js?v=1';
-import {snd} from './sound.js?v=1';
-import * as NT from './net.js?v=1';
+import {DEF,PEOPLE,LEG,ARM,BEAST,PAW,atlas} from './props.js?v=2';
+import {HALF,TEX,LOOK,QUEST,paint,layout,rng} from './maps.js?v=2';
+import {snd} from './sound.js?v=2';
+import * as NT from './net.js?v=2';
 const net=()=>NT.net,peers=NT.peers;
 const $=i=>document.getElementById(i),cl=(v,a,b)=>Math.min(b,Math.max(a,v)),lerp=(a,b,t)=>a+(b-a)*t;
 const touch=matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>1&&!matchMedia('(hover:hover)').matches,Qs=new URLSearchParams(location.search);
@@ -16,9 +16,10 @@ const touch=matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>1&&
 const TIME=120,RAD=[.8,1.15,1.6,2.2,3,4.1,5.5,7.2],PTS=[1,2,5,12,26,60,130,260],SHARE=[.16,.2,.25,.29,.36,.42,.48];
 const NEW=[['','감과 배추','장독과 호박','자전거와 의자','등불과 돌담','감나무와 경운기','초록 버스와 정자','기와집','큰 기와집'],['','캔과 화분','고깔과 쓰레기통','킥보드와 우체통','가로등과 자판기','자동차와 포차','시내버스와 분수대','가게 건물','높은 빌딩']];
 // ── 화면 ──
-const rd=new T.WebGLRenderer({canvas:$('c'),antialias:false,powerPreference:'high-performance',preserveDrawingBuffer:Qs.has('test')});
+// nodraw: 그림 없이 규칙과 접속만 검사할 때 쓴다
+const rd=Qs.has('nodraw')?{shadowMap:{},setPixelRatio(){},setSize(){},render(){}}:new T.WebGLRenderer({canvas:$('c'),antialias:false,powerPreference:'high-performance',preserveDrawingBuffer:Qs.has('test')});
 rd.shadowMap.enabled=true;rd.shadowMap.type=T.PCFSoftShadowMap;rd.toneMapping=T.ACESFilmicToneMapping;rd.toneMappingExposure=1.1;
-let pr=Math.min(devicePixelRatio||1,touch?1.6:1.75),fancy=true;
+let pr=Math.min(devicePixelRatio||1,touch?1.6:1.75),fancy=!Qs.has('nodraw');
 const S=new T.Scene(),cam=new T.PerspectiveCamera(36,1,.5,260);S.fog=new T.Fog('#fff',40,120);S.background=new T.Color();
 const hemi=new T.HemisphereLight('#fff','#777',1.3),sun=new T.DirectionalLight('#fff',4);sun.castShadow=true;sun.shadow.mapSize.setScalar(touch?1536:2048);sun.shadow.bias=-.0006;sun.shadow.normalBias=.05;S.add(hemi,sun,sun.target);
 const holeL=new T.PointLight('#a050ff',30,10);S.add(holeL);
