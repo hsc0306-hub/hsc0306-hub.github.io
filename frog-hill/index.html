@@ -64,7 +64,7 @@ p{margin:0;text-shadow:0 2px 3px #2b1633}
 <section id="title" class="scr"><a id="home" class="hide" href="/">← 오락실</a><div><h1>폴짝!<br>노을 고개</h1><p style="margin-top:14px">해가 지기 전에 고개 꼭대기 큰 북을 울려 줘</p></div><div style="width:100%;display:grid;gap:12px;justify-items:center"><div id="stages"></div><a id="duo" href="#">친구랑 같이 (최대 4명)</a><p id="keys" style="font-size:14px">방향키 이동 · 스페이스 점프 · X 엉덩방아 · 맵은 마우스로 끌어 돌리기</p></div></section>
 <section id="menu" class="scr panel hide"><h2 id="mt"></h2><p id="mb"></p><button class="big" id="m1"></button><button class="big alt" id="m2"></button><button class="big alt" id="m3"></button></section>
 <section id="room" class="scr panel hide"><h2>친구랑 같이</h2><p id="nm" role="status"></p>
-<div id="ra"><input id="nick" maxlength="8" placeholder="내 이름" aria-label="내 이름" autocomplete="off"><button class="big" id="mk">방 만들기</button><p>또는 친구가 알려 준 코드로</p><input id="cin" maxlength="5" placeholder="초대코드 5글자" aria-label="초대코드" autocomplete="off" autocapitalize="characters" spellcheck="false"><button class="big alt" id="jn">들어가기</button><button class="lnk" id="bk">돌아가기</button></div>
+<div id="ra"><input id="nick" maxlength="8" placeholder="내 이름" aria-label="내 이름" autocomplete="off"><button class="big" id="mk">방 만들기</button><p id="or">또는 친구가 알려 준 코드로</p><input id="cin" maxlength="5" placeholder="초대코드 5글자" aria-label="초대코드" autocomplete="off" autocapitalize="characters" spellcheck="false"><button class="big alt" id="jn">들어가기</button><button class="lnk" id="bk">돌아가기</button></div>
 <div id="rb" class="hide"><p>초대코드</p><div id="code"></div><button class="big alt" id="inv">초대 링크 보내기</button><div id="mem"></div><p id="wt"></p><div class="pick" id="pk"></div><button class="lnk" id="lv">방 나가기</button></div></section>
 <div id="fade"><p id="ld" style="position:absolute;inset:46% 0 auto;text-align:center">노을을 그리는 중…</p></div>
 <script type="module">
@@ -579,7 +579,7 @@ let uiSig='';function roomUI(){const n=net;$('ra').classList.toggle('hide',!!n);
 $('duo').onclick=e=>{if(!HOSTED)return;e.preventDefault();audio();setState('room');roomUI();say('')};if(!HOSTED){$('duo').href=HOME;$('duo').target='_blank';$('duo').rel='noopener';$('duo').textContent='친구랑 같이 (G1 오락실에서 열기)'}
 if(/github\.io$/.test(location.hostname))$('home').classList.remove('hide');
 $('mk').onclick=()=>{audio();enter(rid(5),true)};$('jn').onclick=()=>{audio();const c=clean($('cin').value);if(c.length<5){say('초대코드 5글자를 적어 주세요');return}enter(c,false)};$('cin').onkeydown=e=>{if(e.key==='Enter')$('jn').click()};
-$('bk').onclick=()=>setState('title');$('lv').onclick=()=>{leave();say('')};$('fb').onclick=()=>{flyTo();$('fb').blur()};
+$('bk').onclick=()=>{$('mk').classList.remove('hide');$('or').classList.remove('hide');setState('title')};$('lv').onclick=()=>{leave();say('')};$('fb').onclick=()=>{flyTo();$('fb').blur()};
 $('inv').onclick=async()=>{const u=HOME+'?room='+net.code,b=$('inv'),t='폴짝! 노을 고개 같이 하자! 초대코드 '+net.code;try{if(TOUCH&&navigator.share){await navigator.share({title:'폴짝! 노을 고개',text:t,url:u});return}await navigator.clipboard.writeText(t+'\n'+u);b.textContent='복사했어요! 친구에게 붙여 넣으세요'}catch(e){if(e.name==='AbortError')return;b.textContent='코드를 친구에게 알려 주세요'}setTimeout(()=>b.textContent='초대 링크 보내기',2500)};
 addEventListener('pagehide',()=>{if(net)send({k:'bye'})});
 
@@ -663,7 +663,7 @@ build(0);Object.assign(P,{leaf:1,x:-1,y:0,z:-3,face:.35,cp:[0,0,0]});setState('t
 window.__g={V,P,peers,get net(){return net},round,flyTo,leave,isHost,IN,get W(){return W},get state(){return state},start,tick,view,draw,R,LV,setState,menu};
 const hot=window.claude?.hot;const boot=d=>{if(d&&d.stage>=0){start(d.stage);if(d.cp){P.cp=d.cp;spawn()}P.coins=d.coins|0;P.time=+d.time||0;hud();menu('pause')}};hot?.snapshot?.(()=>state==='play'||state==='pause'?{stage,cp:P.cp,coins:P.coins,time:P.time}:{});
 if(hot?.ready)hot.ready(boot);else boot(hot?.data);
-if(HOSTED&&QA.get('room')){$('cin').value=clean(QA.get('room'));setState('room');roomUI();say('이름을 적고 들어가기를 누르세요')}
+if(HOSTED&&QA.get('room')){$('cin').value=clean(QA.get('room'));setState('room');roomUI();say('이름을 적고 들어가기를 누르세요');$('mk').classList.add('hide');$('or').classList.add('hide');$('jn').classList.remove('alt')}
 requestAnimationFrame(t=>{loop(t);$('ld').textContent='';$('fade').style.opacity=0});
 </script>
 </body></html>
