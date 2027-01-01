@@ -1,0 +1,20 @@
+// 친구와 함께: 방장이 싸움을 돌리고, 친구는 누른 버튼만 보낸다. 저장하는 것은 없다.
+// G1 오락실에서는 Supabase Realtime 방송으로, 클로드 안에서는 클로드의 방으로 잇는다.
+const SB_URL='https://norbmxiohsblcpgxezrn.supabase.co',SB_KEY='sb_publishable_yTIbDuqwKMk7tYIGnhU8gg_mIlK46iX',Q=new URLSearchParams(location.search);
+export const HOME='https://hsc0306-hub.github.io/alley-tour/',HOSTED=/(^|\.)github\.io$|^localhost$|^127\./.test(location.hostname);
+const AL='ABCDEFGHJKMNPQRSTUVWXYZ23456789',rid=n=>Array.from(crypto.getRandomValues(new Uint8Array(n)),v=>AL[v%AL.length]).join('');
+export const makeCode=()=>rid(4),cleanCode=v=>String(v||'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,4),roomParam=()=>{const c=cleanCode(Q.get('room'));return c.length===4?c:''};
+const lib=()=>window.supabase?Promise.resolve():new Promise((ok,no)=>{const e=document.createElement('script');e.src='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js';e.onload=ok;e.onerror=()=>{e.remove();no(Error('lib'))};document.head.append(e)});
+let sb=null;
+// 방송만으로 '지금 누가 있는지'를 만든다: 바뀌면 보내고, 1초마다 다시 알리고, 8초 동안 소식이 없으면 나간 것으로 본다
+async function cast(name){const test=Q.get('net')==='test',id=rid(8),P=new Map(),L=[];let me={peer:id,sameTab:true,isMe:true,presence:{}},ch=null,ok=false,gone=false,re=0,last=0,wait=0;
+ const list=()=>[me,...P.values()],fire=()=>{if(!gone)for(const f of L)f({peers:list()})},raw=o=>{if(ok&&ch){try{ch.send({type:'broadcast',event:'m',payload:{...o,f:id}})}catch{}}},flush=()=>{clearTimeout(wait);wait=0;last=performance.now();raw({k:'p',p:me.presence})};
+ const hear=m=>{if(gone||!m||typeof m!=='object')return;const f=String(m.f||'').slice(0,12);if(!f||f===id)return;if(m.k==='hi'){flush();return}if(m.k==='bye'){if(P.delete(f))fire();return}if(m.k==='p'&&m.p&&typeof m.p==='object'){if(!P.has(f)&&P.size>=8)return;P.set(f,{peer:f,presence:m.p,seen:performance.now()});fire()}};
+ const link=()=>new Promise((done,no)=>{if(gone)return;if(test){const b=new BroadcastChannel(name);b.onmessage=e=>hear(e.data);ch={send:p=>b.postMessage(JSON.parse(JSON.stringify(p.payload))),close:()=>b.close()};ok=true;raw({k:'hi'});done();return}
+  if(ch)try{sb.removeChannel(ch)}catch{}const h=ch=sb.channel(name,{config:{broadcast:{self:false}}});h.on('broadcast',{event:'m'},({payload})=>{if(ch===h)hear(payload)});h.subscribe(st=>{if(gone||ch!==h)return;if(st==='SUBSCRIBED'){ok=true;raw({k:'hi'});flush();done()}else{ok=false;no(Error('link'));if(!re)re=setTimeout(()=>{re=0;link().catch(()=>{})},2500)}})});
+ if(!test){await lib();sb=sb||window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:false},realtime:{params:{eventsPerSecond:30}}})}
+ try{await Promise.race([link(),new Promise((_,n)=>setTimeout(()=>n(Error('slow')),12000))])}catch(e){gone=true;clearTimeout(re);if(ch&&sb)try{sb.removeChannel(ch)}catch{}throw e}
+ const tm=setInterval(()=>{const t=performance.now();let c=false;for(const[k,p]of P)if(t-p.seen>8000){P.delete(k);c=true}if(c)fire();if(t-last>900)flush()},500),vis=()=>{if(!document.hidden&&!gone){for(const p of P.values())p.seen=performance.now();raw({k:'hi'});flush()}},bye=()=>raw({k:'bye'});document.addEventListener('visibilitychange',vis);addEventListener('pagehide',bye);
+ return{presence:async q=>{const p={...me.presence,...q};for(const k in p)if(p[k]===null)delete p[k];me={...me,presence:p};const d=60-(performance.now()-last);if(d<=0)flush();else if(!wait)wait=setTimeout(flush,d)},peers:list,onPeers:f=>{L.push(f);f({peers:list()});return()=>{}},leave:async()=>{if(gone)return;bye();gone=true;clearInterval(tm);clearTimeout(re);clearTimeout(wait);document.removeEventListener('visibilitychange',vis);removeEventListener('pagehide',bye);const c=ch;setTimeout(()=>{try{c.close?c.close():sb.removeChannel(c)}catch{}},250)}}}
+const late=(p,ms)=>Promise.race([p,new Promise(r=>setTimeout(()=>r(undefined),ms))]);
+export const join=async code=>{const nm='alley-'+code.toLowerCase();if(HOSTED)return cast(nm);if(!window.claude?.use)throw Error('none');const room=await late(window.claude.use('room'),12000);if(!room)throw Error('none');return room.join(nm)};
