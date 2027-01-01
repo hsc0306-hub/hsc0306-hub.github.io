@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>쇠 먹는 불가사리</title>
+<meta name="claude:search" content="쇠 먹는 불가사리: 녹슨 쇠붙이 괴물을 물리치고 쇳조각을 먹어 레벨을 올리는 2.5D 액션 성장 게임. 도트 캐릭터가 노을 논길, 등불 장터, 쇳물 고개를 지나며 무기 6가지를 만들고 보스 셋을 꿀꺽 삼킨다. 폰과 컴퓨터에서 한다. Action RPG, XP growth game.">
+<meta name="description" content="쇳조각을 먹고 크는 불가사리의 2.5D 액션 성장 게임"><meta name="theme-color" content="#2b1a2c">
+<meta property="og:title" content="쇠 먹는 불가사리"><meta property="og:description" content="녹슨 쇠붙이를 먹고, 크고, 보스까지 꿀꺽!"><meta property="og:image" content="https://hsc0306-hub.github.io/iron-eater/og.jpg"><meta property="og:url" content="https://hsc0306-hub.github.io/iron-eater/">
+<link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-180.png"><link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Do+Hyeon&display=swap">
+<style>
+:root{--iron:#262c3f;--iron2:#3c465f;--ember:#ff7a2f;--paper:#fff0d6;--gold:#ffc75a}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#2b1a2c;color:var(--paper);font:17px/1.4 'Do Hyeon','Apple SD Gothic Neo','Malgun Gothic',sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}#ov{pointer-events:none}
+button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:3px solid #fff}
+.hide{display:none!important}
+#hud{position:fixed;inset:0;pointer-events:none}
+#top{position:absolute;left:12px;right:12px;top:10px;display:flex;gap:10px;align-items:flex-start}
+#lv{flex:none;width:58px;height:58px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#5b6a8c,var(--iron) 70%);border:3px solid var(--gold);display:grid;place-content:center;text-align:center;font-size:25px;line-height:1}
+#lv small{display:block;font-size:13px;color:var(--gold)}
+#bars{flex:1;max-width:300px;padding-top:3px}
+.bar{position:relative;height:22px;border-radius:5px;background:#17131fcc;border:2px solid #0d0a14;overflow:hidden;margin-bottom:5px}
+.bar i{position:absolute;inset:0;transform-origin:0 0;background:linear-gradient(#ff8d6b,#d8362f)}
+.bar b{position:absolute;inset:0;text-align:center;font-weight:400;font-size:14px;line-height:18px;text-shadow:0 1px 2px #000}
+.bar.x{height:18px}.bar.x i{background:linear-gradient(#ffe08a,#f09a26)}.bar.x b{line-height:14px;font-size:13px}
+#coin{margin-left:auto;display:flex;gap:6px;align-items:center;background:#17131fcc;border-radius:8px;padding:6px 10px;font-size:18px;white-space:nowrap}
+#coin s{width:14px;height:14px;background:linear-gradient(135deg,#dfe9ff,#6f7fa6);transform:rotate(45deg);border-radius:2px}
+#pause{pointer-events:auto;width:48px;height:48px;border-radius:10px;background:#17131fcc;font-size:15px}
+#goal{position:absolute;top:80px;left:12px;font-size:16px;background:#17131fb0;padding:5px 11px;border-radius:7px;border-left:0}
+#boss{position:absolute;top:118px;left:50%;transform:translateX(-50%);width:min(86vw,480px);text-align:center}
+#boss .bar{height:20px;margin-top:2px}#boss span{text-shadow:0 2px 4px #000;font-size:20px}
+#act{position:absolute;right:16px;bottom:26px;width:200px;height:170px}
+#act button{pointer-events:auto;position:absolute;border-radius:50%;color:var(--paper);text-shadow:0 2px 3px #000a}
+#eat{right:0;bottom:0;width:104px;height:104px;font-size:25px;background:radial-gradient(circle at 35% 28%,#ffb25c,#c2411c 72%);border:4px solid #ffd9a0!important}
+#eat.full{background:radial-gradient(circle at 40% 35%,#fff3b0,#ff9a1f 55%,#e2370f);animation:pu .5s infinite alternate}
+#dash{right:112px;bottom:4px;width:76px;height:76px;font-size:18px;background:radial-gradient(circle at 35% 28%,#6f80a8,var(--iron) 75%);border:3px solid #a9b8dc!important}
+#act button::after{content:'';position:absolute;inset:0;border-radius:50%;background:conic-gradient(#0009 var(--cd,0%),transparent 0)}
+#belly{position:absolute;right:8px;bottom:112px;width:90px;text-align:center;font-size:13px;text-shadow:0 1px 3px #000}
+#belly .bar{height:10px;margin:2px 0 0}
+@keyframes pu{to{transform:scale(1.09)}}
+#msg{position:absolute;top:25%;left:0;right:0;text-align:center;font-size:32px;text-shadow:0 3px 0 #40130c,0 0 16px #000;opacity:0;transition:opacity .25s;padding:0 16px;line-height:1.2}
+#msg small{display:block;font-size:18px}
+.sheet{position:fixed;inset:0;display:grid;place-items:center;background:#120a16a8;padding:14px;overflow:auto;touch-action:pan-y}
+.box{width:min(100%,520px);max-height:100%;overflow:auto;background:var(--iron);border:4px solid #7484a8;border-radius:14px;padding:16px;box-shadow:inset 0 0 0 3px #161a28,0 18px 40px #0008}
+.box h2{margin:0 0 4px;font-size:27px;font-weight:400;color:var(--gold)}.box p{margin:0 0 12px;font-size:16px;color:#d5dbee}
+.row{display:grid;grid-template-columns:48px minmax(0,1fr) auto;gap:10px;align-items:center;background:var(--iron2);border-radius:9px;padding:8px;margin-bottom:7px;width:100%;text-align:left}
+.row canvas{position:static;width:48px;height:48px;image-rendering:pixelated}
+.row em{font-style:normal;display:block;font-size:14px;color:#cbd4ea;line-height:1.25}
+.btn{background:var(--ember);color:#2a0d05;border-radius:8px;min-height:46px;padding:4px 14px;font-size:17px}
+.btn:disabled{background:#59627c;color:#a9b2c8;cursor:default}.btn.g{background:#66759a;color:#fff}.btn.on,.btn.on:disabled{background:var(--gold);color:#3a1c05}
+.tabs{display:flex;gap:8px;margin-bottom:10px}.tabs .btn{flex:1}
+.foot{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}.foot .btn{flex:1}
+button.row:hover{background:#526084}
+#title{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:7vh 18px 5vh;text-align:center;background:linear-gradient(#3a142ccc,transparent 42%,transparent 60%,#1d0c1cdd)}
+#title h1{margin:0;font-weight:400;font-size:clamp(50px,13vw,104px);line-height:.95;color:#fff1cf;text-shadow:0 4px 0 #b13a17,0 8px 0 #581a14,0 14px 26px #0009}
+#title p{margin:10px 0 0;font-size:19px;text-shadow:0 2px 4px #000}
+#home{position:absolute;left:12px;top:12px;padding:11px 14px;border-radius:9px;background:#17131fcc;color:var(--paper);text-decoration:none;font-size:16px}
+#start{background:linear-gradient(#ffc95e,#ff7a2f);color:#3a1005;font-size:28px;padding:13px 46px;border-radius:12px;box-shadow:0 6px 0 #8a2b10}
+#start:active{transform:translateY(4px);box-shadow:0 2px 0 #8a2b10}
+#title small{display:block;font-size:15px;margin-top:14px;text-shadow:0 1px 3px #000}
+@media(min-width:800px){#boss{top:14px}#msg{font-size:46px}}
+@media(prefers-reduced-motion:reduce){#eat.full{animation:none}}
+</style></head><body>
+<canvas id="c"></canvas><canvas id="ov"></canvas>
+<div id="hud" class="hide">
+ <div id="top"><div id="lv"><small>Lv</small><span>1</span></div>
+ <div id="bars"><div class="bar"><i></i><b></b></div><div class="bar x"><i></i><b></b></div></div>
+ <div id="coin"><s></s><span>0</span></div><button id="pause" aria-label="멈춤">멈춤</button></div>
+ <div id="goal"></div>
+ <div id="boss" class="hide"><span></span><div class="bar"><i></i></div></div>
+ <div id="msg"></div>
+ <div id="act"><div id="belly">뱃속 불<div class="bar x"><i></i></div></div><button id="dash">구르기</button><button id="eat">꿀꺽</button></div>
+</div>
+<div id="title"><a id="home" href="/">← 오락실</a><div><h1>쇠 먹는<br>불가사리</h1><p>녹슨 쇠붙이를 먹고, 크고, 보스까지 꿀꺽!</p></div>
+ <div><button id="start">불러오는 중</button><small>끌어서 움직이기 · 공격은 저절로<br>컴퓨터: 방향키 / 스페이스 구르기 / E 꿀꺽</small></div></div>
+<div id="sheet" class="sheet hide"><div class="box"></div></div>
+<script src="three.min.js"></script>
+<script src="game.js?v=1"></script>
+</body></html>
