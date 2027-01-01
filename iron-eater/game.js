@@ -82,7 +82,7 @@ TX.child=[0,1].map(f=>pix(28,40,p=>{p.ell(10,37,3,2.4,R.dark);p.ell(18,37,3,2.4,
 
 /* ───────── 3D 준비 ───────── */
 const cv=$('#c'),ov=$('#ov'),og=ov.getContext('2d');
-const rn=new T.WebGLRenderer({canvas:cv,antialias:false,powerPreference:'high-performance'});
+let rn;try{rn=new T.WebGLRenderer({canvas:cv,antialias:false,powerPreference:'high-performance'})}catch(e){const b=$('#start');b.disabled=true;b.style.fontSize='18px';b.textContent='이 브라우저는 3D 화면을 못 그려요. 크롬이나 사파리로 열어 주세요';throw e}
 rn.shadowMap.enabled=true;rn.shadowMap.type=T.PCFSoftShadowMap;rn.outputColorSpace=T.LinearSRGBColorSpace;rn.autoClear=true;
 const sc=new T.Scene(),cam=new T.PerspectiveCamera(44,1,1,120);
 const U={time:{value:0},pl:{value:new T.Vector3()},fogC:{value:new T.Color()},fogN:{value:22},fogF:{value:62},sunC:{value:new T.Color()},skyC:{value:new T.Color()}};
