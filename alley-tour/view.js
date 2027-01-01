@@ -7,8 +7,9 @@ import {buildStage,buildSky,SPOT} from './world.js';
 import {TIMES,LANDS,BOSSES} from './data.js';
 import LAND from './land.js';
 export class View{
- constructor(cv){const r=this.r=new T.WebGLRenderer({canvas:cv,antialias:true,powerPreference:'high-performance'});r.shadowMap.enabled=true;r.shadowMap.type=T.PCFSoftShadowMap;r.toneMapping=T.NeutralToneMapping;r.toneMappingExposure=1.04;r.info.autoReset=false;
-  this.env=new T.PMREMGenerator(r).fromScene(new RoomEnvironment(),.04).texture;this.solid=new T.MeshStandardMaterial({vertexColors:true,roughness:.58});this.glow=new T.MeshBasicMaterial({vertexColors:true});this.mats={solid:this.solid,glow:this.glow};
+ constructor(cv){let r;const no=new URLSearchParams(location.search).has('nogl');if(no){// 연결 시험용: 그림 없이 나머지만 돌린다
+   const f=()=>{};r={shadowMap:{},info:{reset:f,render:{}},setPixelRatio:f,setSize:f,setRenderTarget:f,render:f,clear:f};this.faces=l=>Object.fromEntries(l.map(k=>[k,'icon-192.png']))}else r=new T.WebGLRenderer({canvas:cv,antialias:true,powerPreference:'high-performance'});this.r=r;r.shadowMap.enabled=true;r.shadowMap.type=T.PCFSoftShadowMap;r.toneMapping=T.NeutralToneMapping;r.toneMappingExposure=1.04;r.info.autoReset=false;
+  this.env=no?null:new T.PMREMGenerator(r).fromScene(new RoomEnvironment(),.04).texture;this.solid=new T.MeshStandardMaterial({vertexColors:true,roughness:.58});this.glow=new T.MeshBasicMaterial({vertexColors:true});this.mats={solid:this.solid,glow:this.glow};
   this.cam=new T.PerspectiveCamera(27,1,1,90);this.q=2;this.cache={};this.act=new Map();this.fx=[];this.shake=0;this.px=0;this.ft=[];this.zoom=0;
   const mk=(f)=>{const c=document.createElement('canvas');c.width=c.height=64;f(c.getContext('2d'));const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;return t};
   this.soft=mk(g=>{const q=g.createRadialGradient(32,32,0,32,32,32);q.addColorStop(0,'rgba(0,0,0,.55)');q.addColorStop(.6,'rgba(0,0,0,.3)');q.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=q;g.fillRect(0,0,64,64)});

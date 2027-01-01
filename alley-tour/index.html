@@ -83,7 +83,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;paddin
 <section id="dlg" class="scr"><div class="box card" id="dbox"><img alt="" id="dimg"><div style="flex:1"><p class="nm" id="dnm"></p><p class="tx" id="dtx" aria-live="polite"></p></div><i class="nx"></i></div><button class="btn sk" id="dsk">건너뛰기</button></section>
 <section id="mod" class="scr"><div class="in card" id="min"></div></section>
 <div id="wt" class="card" hidden></div>
-<script>setTimeout(()=>{const l=document.getElementById('load');if(l&&!window.__g)l.firstElementChild.textContent='시간이 오래 걸리고 있어요. 인터넷을 확인하고 새로고침해 주세요.'},25000)</script>
+<script>setTimeout(()=>{const l=document.getElementById('load');if(l&&!window.__g&&!window.__no)l.firstElementChild.textContent='시간이 오래 걸리고 있어요. 인터넷을 확인하고 새로고침해 주세요.'},25000)</script>
 <script type="importmap">{"imports":{"three":"./lib/three.module.min.js","three/addons/":"./lib/addons/"}}</script>
 <script type="module" src="./main.js"></script>
 </body>

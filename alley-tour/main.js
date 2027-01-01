@@ -7,7 +7,7 @@ import {join,makeCode,HOSTED,HOME,cleanCode,roomParam} from './net.js';
 const $=i=>document.getElementById(i),el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
 const KEY='alley-tour-1';const save=Object.assign({clear:{},star:{},hero:'maru',intro:0,bots:1,m:.55,s:.8,all:0,shake:1},(()=>{try{return JSON.parse(localStorage.getItem(KEY))||{}}catch{return{}}})());const keep=()=>{try{localStorage.setItem(KEY,JSON.stringify(save))}catch{}};
 snd.vol.m=save.m;snd.vol.s=save.s;
-const V=new View($('cv'));let F={},mode='load',sim=null,D=null,sel=-1,stg=1,paused=false,tm=0,hitA=0,lastEv=0,meId=1,acc=0,snapT=0,C=null,endDone=false,flags={};
+let V;try{V=new View($('cv'))}catch(e){const l=$('load');l.firstElementChild.textContent='이 브라우저에서는 3D 그림을 그릴 수 없어요. 크롬이나 사파리에서 다시 열어 주세요.';l.querySelector('i').remove();l.style.padding='24px';l.style.textAlign='center';window.__g=0;window.__no=1;throw e}let F={},mode='load',sim=null,D=null,sel=-1,stg=1,paused=false,tm=0,hitA=0,lastEv=0,meId=1,acc=0,snapT=0,C=null,endDone=false,flags={};
 const pieces=()=>LANDS.filter(L=>(save.clear[L.id]||0)>=10).length,open=i=>save.all||i<5||pieces()>=5||(save.clear.po||0)>0,maxSt=i=>save.all?10:Math.min(10,(save.clear[LANDS[i].id]||0)+1);
 const show=id=>{for(const s of['title','map','hud'])$(s).classList.toggle('on',s===id)};
 // ───── 입력
