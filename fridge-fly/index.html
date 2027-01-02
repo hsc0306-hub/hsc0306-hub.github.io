@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8">
+<title>냉장고가 날아온다!</title>
+<meta name="claude:search" content="블록 캐릭터들이 노는 3D 던지기 술래 게임. 공격 1명이 자동차, 쓰레기통, 헬기, 트럭, 냉장고를 집어 던지고 술래팀 여러 명은 3분이나 5분 동안 피한다. 맞으면 블록이 흩어지는 장면이 느린 화면으로 나온다. 노을 지는 블록 섬이 배경이고 공격과 술래팀 중 골라서 혼자 컴퓨터와 겨루거나, 초대코드로 친구와 최대 6명이 함께 한다. 두 손가락으로 맵 크기를 바꾼다.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta property="og:title" content="냉장고가 날아온다!"><meta property="og:description" content="한 명이 던지고 모두가 피하는 블록 게임! 링크를 누르면 친구 방으로 들어가요."><meta property="og:image" content="https://hsc0306-hub.github.io/fridge-fly/og.jpg"><meta property="og:url" content="https://hsc0306-hub.github.io/fridge-fly/"><meta name="theme-color" content="#5b3350"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-180.png"><link rel="manifest" href="manifest.webmanifest">
+<link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Jua&display=swap" rel="stylesheet">
+<style>
+:root{--red:#e8402c;--yel:#ffc928;--blue:#1e63c9;--ink:#2a1a22;--pap:#fff4df;--t:env(safe-area-inset-top,0px);--b:env(safe-area-inset-bottom,0px);--l:env(safe-area-inset-left,0px);--r:env(safe-area-inset-right,0px)}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{height:100%;overflow:hidden;background:#5b3350;color-scheme:light;touch-action:none;overscroll-behavior:none}
+body{font:17px/1.4 Jua,"Apple SD Gothic Neo",sans-serif;color:var(--ink)}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}#ov{pointer-events:none}
+button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:none}
+button:focus-visible{outline:4px solid #fff;outline-offset:2px}
+.hide{display:none!important}
+/* 블록 단추: 윗면 돌기가 있는 조각 */
+.bk{position:relative;background:var(--c,var(--pap));border-radius:8px;box-shadow:inset 0 3px 0 #ffffff66,inset 0 -5px 0 #00000026,0 5px 0 #00000055;min-height:50px;padding:8px 14px}
+.bk::before{content:"";position:absolute;left:12px;right:12px;top:-7px;height:7px;background:repeating-linear-gradient(90deg,var(--c,var(--pap)) 0 18px,#0000 18px 30px);filter:brightness(1.08)}
+.bk:active{transform:translateY(3px);box-shadow:inset 0 3px 0 #ffffff66,0 2px 0 #00000055}
+#menu{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:space-between;padding:calc(18px + var(--t)) calc(18px + var(--r)) calc(18px + var(--b)) calc(18px + var(--l));pointer-events:none;background:linear-gradient(#3a1a3a99,#3a1a3a00 32%)}
+#menu>*{pointer-events:auto}
+h1{font:400 clamp(44px,13vw,104px)/.95 "Black Han Sans",Jua,sans-serif;color:var(--yel);text-shadow:0 4px 0 var(--red),0 8px 0 #7c1f22,0 14px 22px #0006;transform:rotate(-3deg);transform-origin:0 0;padding-top:10px}
+.sub{color:#fff;font-size:18px;margin-top:12px;text-shadow:0 2px 4px #000a;max-width:24em}
+.panel{display:grid;gap:18px;width:min(460px,100%)}
+.row{display:grid;grid-template-columns:repeat(var(--n,2),minmax(0,1fr));gap:10px}
+.opt{--c:#e9d7bd;color:#6b5546}.opt[aria-pressed=true]{--c:var(--yel);color:var(--ink)}
+.opt b{display:block;font-weight:400;font-size:20px}.opt small{font-size:14px}
+#start,#go{--c:var(--red);color:#fff;font-size:26px;min-height:62px}#friend,#make{--c:var(--blue);color:#fff;font-size:20px}
+@media(orientation:landscape) and (max-height:520px){#menu{flex-direction:row;align-items:flex-end;gap:20px}h1{font-size:15vh}.panel{width:54%;gap:13px}.sub{font-size:15px}#menu header{align-self:flex-start;width:42%}}
+#hud{position:fixed;inset:0;pointer-events:none}
+#top{position:absolute;top:calc(12px + var(--t));left:0;right:0;display:flex;flex-direction:column;align-items:center;gap:8px;padding:0 62px}
+#time{--c:var(--blue);color:#fff;font:400 30px/1 "Black Han Sans",Jua;min-width:112px;text-align:center;min-height:0;padding:8px 12px 11px;font-variant-numeric:tabular-nums}
+#time.hot{--c:var(--red);animation:pulse 1s infinite}@keyframes pulse{50%{transform:scale(1.08)}}
+#team{display:flex;flex-wrap:wrap;justify-content:center;gap:5px;max-width:330px}
+#team i{width:22px;height:22px;border-radius:5px;background:var(--c);box-shadow:inset 0 2px #fff6,0 2px #0005;position:relative}
+#team i.me{outline:3px solid #fff}#team i.x{background:#4b3c46;opacity:.75}
+#team i.x::after{content:"✕";position:absolute;inset:0;color:#ff8b7a;font:16px/22px sans-serif;text-align:center}
+.corner{position:absolute;top:calc(12px + var(--t));pointer-events:auto;width:48px;height:48px;min-height:0;padding:0;font-size:15px}
+#mute{right:calc(10px + var(--r))}#map{right:calc(10px + var(--r));top:calc(74px + var(--t))}#quit{left:calc(10px + var(--l))}
+#msg{position:absolute;left:0;right:0;top:25%;text-align:center;color:#fff;font:400 clamp(24px,6.5vw,46px)/1.15 "Black Han Sans",Jua;text-shadow:0 3px 0 #0008,0 0 14px #000a;opacity:0;transition:opacity .2s;padding:0 16px}
+#msg.on{opacity:1}
+#tip{position:absolute;left:0;right:0;bottom:calc(20px + var(--b));text-align:center;color:#fff;text-shadow:0 2px 4px #000c;white-space:pre-line}
+.touch #tip{bottom:calc(238px + var(--b))}
+.pad{position:absolute;pointer-events:auto;border-radius:50%;width:66px;height:66px;min-height:0;padding:0;font-size:17px;box-shadow:inset 0 3px #fff6,inset 0 -5px #0003,0 4px 0 #0005}
+.pad::before{display:none}
+#act{--c:var(--red);color:#fff;width:104px;height:104px;font-size:23px;right:calc(20px + var(--r));bottom:calc(26px + var(--b))}
+#jump{--c:var(--yel);right:calc(134px + var(--r));bottom:calc(20px + var(--b))}
+#dance{right:calc(112px + var(--r));bottom:calc(104px + var(--b))}
+body:not(.touch) .pad{display:none}
+#stick{position:absolute;width:120px;height:120px;border-radius:50%;background:#fff3;border:3px solid #fff8;transform:translate(-50%,-50%);left:calc(84px + var(--l));bottom:calc(-20px + var(--b))}
+#stick i{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px;border-radius:12px;background:#fffc;box-shadow:0 4px #0004}
+body:not(.touch) #stick{display:none}
+#spec{position:absolute;left:0;right:0;bottom:calc(26px + var(--b));display:flex;gap:10px;justify-content:center;pointer-events:auto}
+#lobby{position:fixed;inset:0;overflow-y:auto;touch-action:pan-y;display:grid;place-items:center;background:#3a1a3aa8;padding:calc(20px + var(--t)) 18px calc(20px + var(--b));color:#fff}
+#lobby section{width:min(460px,100%);display:grid;gap:18px}#lobby h2{font:400 38px/1.05 "Black Han Sans",Jua;color:var(--yel);text-shadow:0 3px 0 var(--red)}
+#lobby label{display:grid;gap:6px;font-size:17px}#lobby input{font:inherit;font-size:22px;width:100%;min-height:52px;border:0;border-radius:8px;padding:6px 14px;background:#fff;color:var(--ink);user-select:text;-webkit-user-select:text;touch-action:auto}#code{text-transform:uppercase;letter-spacing:.2em}
+#lobby button{color:var(--ink);touch-action:manipulation}#lobby #make,#lobby #go{color:#fff}#lobby button:disabled{cursor:default}#go:disabled{opacity:.5}
+#rcode{font:400 58px/1 "Black Han Sans",Jua;letter-spacing:.12em;color:#fff;text-align:center;user-select:text;-webkit-user-select:text}
+#people{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 10px}#people b{display:block;font-weight:400;font-size:19px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#people small{font-size:14px}
+#note{min-height:1.4em;text-align:center;color:#ffe08a;overflow-wrap:anywhere}#outside a{color:#8ff0ff}
+/* 느린 장면 */
+.bar{position:fixed;left:0;right:0;height:0;background:#140a10;transition:height .18s;pointer-events:none}.bar.t{top:0}.bar.b{bottom:0}
+.cine .bar{height:13vh}
+#cap{position:fixed;left:0;right:0;bottom:15vh;text-align:center;color:#fff;pointer-events:none;opacity:0;padding:0 14px}
+#cap b{display:block;font:400 clamp(38px,11vw,84px)/1 "Black Han Sans",Jua;color:var(--yel);text-shadow:0 4px 0 var(--red),0 9px 18px #000a}
+#cap span{display:inline-block;margin-top:10px;font-size:21px;text-shadow:0 2px 4px #000}
+#cap.on{opacity:1;animation:slam .25s}@keyframes slam{0%{transform:scale(1.7);opacity:0}}
+#flash{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none}
+.cine #hud{opacity:0}
+#end button{text-shadow:none}#end{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:space-between;align-items:center;text-align:center;padding:calc(50px + var(--t)) 18px calc(24px + var(--b));color:#fff}
+#end h2{font:400 clamp(44px,13vw,96px)/1 "Black Han Sans",Jua;color:var(--yel);text-shadow:0 4px 0 var(--red),0 10px 20px #0009}
+#end p{font-size:19px;margin-top:14px;text-shadow:0 2px 5px #000d;white-space:pre-line}
+#home{color:var(--ink)}#again{--c:var(--red);color:#fff;font-size:22px}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style></head><body>
+<canvas id="gl"></canvas><canvas id="ov"></canvas>
+<div class="bar t"></div><div class="bar b"></div><div id="flash"></div><div id="cap"><b></b><span></span></div>
+<div id="hud" class="hide">
+ <button id="quit" class="bk corner" aria-label="처음 화면으로">나가기</button><button id="mute" class="bk corner" aria-label="소리 켜고 끄기">소리</button><button id="map" class="bk corner" aria-label="맵 전체 보기와 가까이 보기">지도</button>
+ <div id="top"><div id="time" class="bk">3:00</div><div id="team"></div></div>
+ <div id="msg" role="status"></div><div id="tip"></div>
+ <div id="stick"><i></i></div>
+ <button id="act" class="bk pad">집기</button><button id="jump" class="bk pad">점프</button><button id="dance" class="bk pad hide">메롱</button>
+ <div id="spec" class="hide"><button id="next" class="bk">다른 친구 보기</button><button id="fast" class="bk">빨리 보기</button></div>
+</div>
+<div id="menu"><header><h1>냉장고가<br>날아온다!</h1><p class="sub">한 명이 던지고, 모두가 피한다. 시간 안에 다 맞추면 공격 승리, 한 명이라도 버티면 술래팀 승리!</p></header>
+ <div class="panel">
+  <div class="row" id="oRole"><button class="bk opt" data-v="atk" aria-pressed="true"><b>공격</b><small>혼자서 다 맞추기</small></button><button class="bk opt" data-v="run" aria-pressed="false"><b>술래팀</b><small>끝까지 피하기</small></button></div>
+  <div class="row" id="oTime"><button class="bk opt" data-v="180" aria-pressed="true">3분</button><button class="bk opt" data-v="300" aria-pressed="false">5분</button></div>
+  <div class="row" id="oNum" style="--n:3"><button class="bk opt" data-v="5" aria-pressed="false">술래 5명</button><button class="bk opt" data-v="8" aria-pressed="true">8명</button><button class="bk opt" data-v="12" aria-pressed="false">12명</button></div>
+  <div class="row"><button id="start" class="bk">시작!</button><button id="friend" class="bk">친구랑 같이</button></div>
+ </div></div>
+<div id="lobby" class="hide"><section>
+ <div id="enter" style="display:grid;gap:18px"><h2>친구랑 같이</h2><label>내 이름<input id="nick" maxlength="8" autocomplete="off" placeholder="친구"></label>
+  <button id="make" class="bk">방 만들기</button><label>친구가 준 코드<input id="code" maxlength="4" autocomplete="off" autocapitalize="characters" placeholder="ABCD"></label><button id="join" class="bk">들어가기</button>
+  <p id="outside" class="hide">여기서는 친구 방을 열 수 없어요. G1 오락실에서 열어 주세요: <a href="https://hsc0306-hub.github.io/fridge-fly/" target="_blank" rel="noopener">hsc0306-hub.github.io/fridge-fly</a></p></div>
+ <div id="inside" class="hide" style="display:grid;gap:18px"><h2>방 코드</h2><div id="rcode"></div><button id="inv" class="bk" style="--c:#8ff0ff">초대 링크 보내기</button><div id="people"></div>
+  <div class="row" id="rTime"><button class="bk opt" data-v="180">3분</button><button class="bk opt" data-v="300">5분</button></div>
+  <div class="row" id="rNum" style="--n:4"><button class="bk opt" data-v="0">사람만</button><button class="bk opt" data-v="5">술래 5</button><button class="bk opt" data-v="8">8</button><button class="bk opt" data-v="12">12</button></div>
+  <p id="wait" style="text-align:center"></p><button id="go" class="bk">다 같이 시작!</button></div>
+ <p id="note" role="status"></p><button id="lback" class="bk" style="--c:#e9d7bd">처음으로</button></section></div>
+<div id="end" class="hide"><div><h2></h2><p></p></div><div class="row" style="width:min(420px,100%)"><button id="home" class="bk">처음으로</button><button id="again" class="bk">한 판 더!</button></div></div>
+<script src="three.min.js"></script>
+<script src="world.js?v=1"></script><script src="game.js?v=1"></script><script src="net.js?v=1"></script><script>requestAnimationFrame(t=>{last=t;frame(t)})</script>
+</body></html>
